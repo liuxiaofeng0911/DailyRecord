@@ -159,9 +159,15 @@
                 <div class="ai-note-body">
                   <p class="ai-note-text">{{ photo.caption || '（无描述）' }}</p>
                   <div v-if="photo.aiKeywords?.length" class="ai-note-tags">
-                    <span v-for="keyword in photo.aiKeywords" :key="keyword" class="ai-keyword">
+                    <button
+                      v-for="keyword in photo.aiKeywords"
+                      :key="keyword"
+                      type="button"
+                      class="ai-keyword"
+                      @click.stop="openKeyword(keyword)"
+                    >
                       #{{ keyword }}
-                    </span>
+                    </button>
                   </div>
                 </div>
               </div>
@@ -360,6 +366,10 @@ function toggleTag(name) {
   tags.value = tags.value.includes(name)
     ? tags.value.filter((item) => item !== name)
     : [...tags.value, name]
+}
+
+function openKeyword(keyword) {
+  router.push({ path: '/Main/Search', query: { keyword } })
 }
 
 async function loadTagData() {
@@ -1002,6 +1012,14 @@ onBeforeUnmount(() => {
 .ai-keyword {
   font-size: 11px;
   color: var(--app-text-3);
+  border: none;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--app-primary);
+  }
 }
 
 .trash-count {

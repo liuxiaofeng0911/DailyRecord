@@ -135,6 +135,14 @@ const helpSections = [
     ],
   },
   {
+    title: '搜索',
+    items: [
+      '按关键词搜索正文、照片 AI 描述与关键词，结果按天卡片展示，点开直达当天。',
+      '可叠加日期范围、心情与标签筛选；只选日期或心情也能浏览。',
+      '今天页照片注释里的关键词可直接点选，跳到搜索页查看同词记录。',
+    ],
+  },
+  {
     title: '统计',
     items: [
       '查看记录天数、照片数量、连续记录天数与年度热力图。',
@@ -179,6 +187,7 @@ const selectedKeys = computed(() => {
 const FALLBACK_MENUS = [
   { id: 'f1', name: '今天', path: '/Main/Today', icon: 'lucide:calendar-heart', children: [] },
   { id: 'f2', name: '时间线', path: '/Main/Timeline', icon: 'lucide:history', children: [] },
+  { id: 'f6', name: '搜索', path: '/Main/Search', icon: 'lucide:search', children: [] },
   { id: 'f3', name: '统计', path: '/Main/Stats', icon: 'lucide:chart-column', children: [] },
   { id: 'f5', name: '共享', path: '/Main/Share', icon: 'lucide:share-2', children: [] },
   {
@@ -221,7 +230,13 @@ function flattenMenus(nodes) {
 }
 
 // 移动端底部导航优先放业务页；账户设置收进右上角头像菜单
-const MOBILE_ORDER = ['/Main/Today', '/Main/Timeline', '/Main/Stats', '/Main/Share']
+const MOBILE_ORDER = [
+  '/Main/Today',
+  '/Main/Timeline',
+  '/Main/Search',
+  '/Main/Stats',
+  '/Main/Share',
+]
 const MOBILE_HIDDEN = new Set(['/System/Account'])
 
 const mobileTabs = computed(() => {
@@ -234,7 +249,7 @@ const mobileTabs = computed(() => {
   const rest = leaves.filter(
     (node) => !MOBILE_ORDER.includes(node.path) && !MOBILE_HIDDEN.has(node.path),
   )
-  return [...ordered, ...rest].slice(0, 4).map((node) => ({
+  return [...ordered, ...rest].slice(0, 5).map((node) => ({
     key: node.path,
     label: node.name,
     path: node.path,

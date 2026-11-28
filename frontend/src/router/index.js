@@ -34,6 +34,12 @@ const routes = [
         meta: { title: '时间线' },
       },
       {
+        path: 'Search',
+        name: 'Search',
+        component: () => import('@/views/Main/Search/index.vue'),
+        meta: { title: '搜索' },
+      },
+      {
         path: 'Stats',
         name: 'Stats',
         component: () => import('@/views/Main/Stats/index.vue'),
