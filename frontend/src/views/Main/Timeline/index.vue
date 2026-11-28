@@ -7,7 +7,7 @@
       </div>
       <div class="head-actions">
         <RefreshButton :last-updated="lastUpdated" :loading="refreshing" @refresh="run(false)" />
-        <a-tooltip title="按日期范围给照片和视频补生成描述与关键词，结果追加到当天正文">
+        <a-tooltip title="按日期范围给照片和视频补生成描述与关键词，结果写入照片注释，不修改正文">
           <a-button @click="openBackfill">AI 补注释</a-button>
         </a-tooltip>
         <a-tooltip title="跳到今天页，继续记录今天">
@@ -127,7 +127,7 @@
       @cancel="stopAiPolling"
     >
       <p class="muted ai-tip">
-        按日期范围给照片和视频补生成配文与关键词，结果会追加到当天记录正文末尾。
+        按日期范围给照片和视频补生成配文与关键词，结果写入照片注释，在当天页面折叠查看，不修改正文。
       </p>
       <div class="ai-form">
         <a-range-picker
