@@ -20,6 +20,15 @@ def _photo_keyword_hits(user_id: int, like: str):
     )
 
 
+def _photo_city_hits(user_id: int, city: str):
+    return select(Photo.entry_id).where(
+        Photo.user_id == user_id,
+        Photo.entry_id.is_not(None),
+        Photo.deleted_at.is_(None),
+        Photo.city.ilike(f"%{city}%"),
+    )
+
+
 def search_entries(
     db: Session,
     user_id: int,
@@ -29,6 +38,7 @@ def search_entries(
     end: date | None = None,
     mood: str | None = None,
     tag: str | None = None,
+    city: str | None = None,
     page_number: int = 1,
     page_size: int = 20,
 ) -> tuple[list[DailyEntry], int]:
@@ -48,6 +58,9 @@ def search_entries(
                 .where(Tag.user_id == user_id, Tag.name == tag)
             )
         )
+    city_text = (city or "").strip()
+    if city_text:
+        stmt = stmt.where(DailyEntry.id.in_(_photo_city_hits(user_id, city_text)))
 
     text = (keyword or "").strip()
     if text:

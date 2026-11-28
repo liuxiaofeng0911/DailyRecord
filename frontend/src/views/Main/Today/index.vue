@@ -157,6 +157,10 @@
                   {{ photo.mediaType === 'VIDEO' ? '视频' : '照片' }}
                 </span>
                 <div class="ai-note-body">
+                  <p v-if="photo.place || photo.city" class="ai-note-place">
+                    <AppIcon name="lucide:map-pin" :size="12" />
+                    {{ photo.place || photo.city }}
+                  </p>
                   <p class="ai-note-text">{{ photo.caption || '（无描述）' }}</p>
                   <div v-if="photo.aiKeywords?.length" class="ai-note-tags">
                     <button
@@ -1000,6 +1004,15 @@ onBeforeUnmount(() => {
   line-height: 1.7;
   color: var(--app-text-1);
   word-break: break-word;
+}
+
+.ai-note-place {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 4px;
+  font-size: 11px;
+  color: var(--app-text-3);
 }
 
 .ai-note-tags {

@@ -240,6 +240,11 @@ async def import_assets(
             caption=caption[:1000],
             caption_source="immich" if caption else "none",
             ai_state="pending" if ai_pending and not caption else "disabled",
+            city=item.get("city"),
+            place=item.get("place"),
+            latitude=item.get("latitude"),
+            longitude=item.get("longitude"),
+            geo_state=item.get("geo_state") or "none",
             insert_user=user.userid,
         )
         db.add(photo)

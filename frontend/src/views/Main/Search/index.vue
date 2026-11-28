@@ -34,6 +34,13 @@
           style="width: 160px"
           @press-enter="applyFilters"
         />
+        <a-input
+          v-model:value="filters.city"
+          placeholder="城市，如 杭州"
+          allow-clear
+          style="width: 150px"
+          @press-enter="applyFilters"
+        />
         <a-button type="primary" @click="applyFilters">筛选</a-button>
         <a-button @click="resetFilters">重置</a-button>
       </div>
@@ -71,6 +78,10 @@
                   <AppIcon :name="resolveTagIcon(tag.name, tag.icon)" :size="13" />
                 </span>
                 {{ tag.name }}
+              </a-tag>
+              <a-tag v-for="city in citiesOf(item)" :key="city" color="green">
+                <span class="meta-icon"><AppIcon name="lucide:map-pin" :size="12" /></span>
+                {{ city }}
               </a-tag>
               <span class="muted">{{ item.photos.length }} 个素材</span>
             </div>
@@ -154,6 +165,7 @@ const filters = reactive({
   keyword: route.query.keyword || '',
   mood: route.query.mood || undefined,
   tag: route.query.tag || '',
+  city: route.query.city || '',
   range:
     route.query.start && route.query.end
       ? [dayjs(route.query.start), dayjs(route.query.end)]
@@ -167,8 +179,14 @@ const moodOptions = computed(() =>
   })),
 )
 
-const hasFilters = computed(
-  () => Boolean(filters.keyword.trim() || filters.mood || filters.tag.trim() || filters.range?.length),
+const hasFilters = computed(() =>
+  Boolean(
+    filters.keyword.trim() ||
+      filters.mood ||
+      filters.tag.trim() ||
+      filters.city.trim() ||
+      filters.range?.length,
+  ),
 )
 
 const cards = computed(() =>
@@ -211,6 +229,14 @@ function dayOfMonth(value) {
   return String(Number(value.slice(8, 10)))
 }
 
+function citiesOf(item) {
+  const cities = new Set()
+  item.photos.forEach((photo) => {
+    if (photo.city) cities.add(photo.city)
+  })
+  return [...cities].slice(0, 3)
+}
+
 function weekday(value) {
   return ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][dayjs(value).day()]
 }
@@ -227,6 +253,7 @@ async function load() {
       keyword: filters.keyword,
       mood: filters.mood || null,
       tag: filters.tag.trim() || null,
+      city: filters.city.trim() || null,
       start: range ? range[0].format('YYYY-MM-DD') : null,
       end: range ? range[1].format('YYYY-MM-DD') : null,
       page: { pageNumber: pageNumber.value, pageSize: pageSize.value },
@@ -247,6 +274,7 @@ function syncQuery() {
       keyword: filters.keyword.trim() || undefined,
       mood: filters.mood || undefined,
       tag: filters.tag.trim() || undefined,
+      city: filters.city.trim() || undefined,
       start: range ? range[0].format('YYYY-MM-DD') : undefined,
       end: range ? range[1].format('YYYY-MM-DD') : undefined,
       page: pageNumber.value > 1 ? pageNumber.value : undefined,
@@ -264,6 +292,7 @@ function resetFilters() {
   filters.keyword = ''
   filters.mood = undefined
   filters.tag = ''
+  filters.city = ''
   filters.range = null
   applyFilters()
 }
@@ -278,16 +307,25 @@ function syncFromQuery() {
   const keyword = route.query.keyword || ''
   const mood = route.query.mood || undefined
   const tag = route.query.tag || ''
+  const city = route.query.city || ''
   const start = route.query.start || ''
   const end = route.query.end || ''
   const currentStart = filters.range?.[0]?.format('YYYY-MM-DD') || ''
   const currentEnd = filters.range?.[1]?.format('YYYY-MM-DD') || ''
-  if (keyword === filters.keyword && mood === filters.mood && tag === filters.tag && start === currentStart && end === currentEnd) {
+  if (
+    keyword === filters.keyword &&
+    mood === filters.mood &&
+    tag === filters.tag &&
+    city === filters.city &&
+    start === currentStart &&
+    end === currentEnd
+  ) {
     return false
   }
   filters.keyword = keyword
   filters.mood = mood
   filters.tag = tag
+  filters.city = city
   filters.range = start && end ? [dayjs(start), dayjs(end)] : null
   pageNumber.value = Number(route.query.page) || 1
   return true

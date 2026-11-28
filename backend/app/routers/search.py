@@ -42,6 +42,7 @@ def search(
         end=payload.end,
         mood=payload.mood,
         tag=payload.tag,
+        city=payload.city,
         page_number=page_number,
         page_size=page_size,
     )

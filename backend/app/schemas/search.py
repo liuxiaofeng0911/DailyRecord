@@ -11,6 +11,7 @@ class SearchRequest(CamelModel):
     end: date | None = None
     mood: str | None = None
     tag: str | None = None
+    city: str | None = None
     page: dict | None = None
     page_number: int | None = None
     page_size: int | None = None

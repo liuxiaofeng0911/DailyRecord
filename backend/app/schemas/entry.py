@@ -32,6 +32,9 @@ class PhotoOut(CamelModel):
     ai_state: str = "disabled"
     ai_keywords: list[str] = Field(default_factory=list)
     is_cover: bool = False
+    city: str | None = None
+    place: str | None = None
+    geo_state: str = "none"
     width: int | None = None
     height: int | None = None
     duration_ms: int | None = None

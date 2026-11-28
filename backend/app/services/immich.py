@@ -2,6 +2,7 @@
 
 import asyncio
 from datetime import datetime
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 import httpx
@@ -187,6 +188,43 @@ class ImmichClient:
         return normalized
 
     @staticmethod
+    def _geo_number(value: Any, integer_digits: int) -> Decimal | None:
+        if value is None or value == "":
+            return None
+        try:
+            number = Decimal(str(value))
+        except (InvalidOperation, ValueError):
+            return None
+        if integer_digits == 9:
+            if not (Decimal("-90") <= number <= Decimal("90")):
+                return None
+            return number.quantize(Decimal("0.000001"))
+        if not (Decimal("-180") <= number <= Decimal("180")):
+            return None
+        return number.quantize(Decimal("0.000001"))
+
+    @staticmethod
+    def _normalize_geo(exif: dict) -> dict:
+        """把 Immich EXIF 的地址与坐标整理成 photo 的地点字段。"""
+        city = str(exif.get("city") or "").strip()[:64]
+        parts: list[str] = []
+        for raw in (city, exif.get("state"), exif.get("country")):
+            part = str(raw or "").strip()
+            if part and part not in parts:
+                parts.append(part)
+        latitude = ImmichClient._geo_number(exif.get("latitude"), 9)
+        longitude = ImmichClient._geo_number(exif.get("longitude"), 10)
+        return {
+            "city": city or None,
+            "place": (" · ".join(parts)[:128] or None),
+            "latitude": latitude,
+            "longitude": longitude,
+            "geo_state": (
+                "ok" if city or (latitude is not None and longitude is not None) else "none"
+            ),
+        }
+
+    @staticmethod
     def _normalize(item: dict) -> dict:
         exif = item.get("exifInfo") or {}
         raw_taken = (
@@ -208,4 +246,5 @@ class ImmichClient:
             "taken_at": taken_at,
             "description": item.get("description") or "",
             "original_file_name": item.get("originalFileName") or "",
+            **ImmichClient._normalize_geo(exif),
         }

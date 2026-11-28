@@ -89,6 +89,12 @@
                   </span>
                   {{ tag.name }}
                 </a-tag>
+                <a-tag v-for="city in citiesOf(item)" :key="city" color="green">
+                  <span class="meta-icon">
+                    <AppIcon name="lucide:map-pin" :size="12" />
+                  </span>
+                  {{ city }}
+                </a-tag>
                 <span class="muted">{{ item.photos.length }} 个素材</span>
                 <a-button
                   size="small"
@@ -307,6 +313,14 @@ function dayOfMonth(value) {
 
 function weekday(value) {
   return ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][dayjs(value).day()]
+}
+
+function citiesOf(item) {
+  const cities = new Set()
+  item.photos.forEach((photo) => {
+    if (photo.city) cities.add(photo.city)
+  })
+  return [...cities].slice(0, 3)
 }
 
 function coverOf(item) {
