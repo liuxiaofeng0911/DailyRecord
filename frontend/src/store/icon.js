@@ -9,6 +9,7 @@ export const NAV_ICONS = {
   '/Main/Person': 'lucide:users-round',
   '/Main/Map': 'lucide:map',
   '/Main/Events': 'lucide:sparkles',
+  '/Main/Review': 'lucide:notebook-pen',
   '/Main/Search': 'lucide:search',
   '/Main/Stats': 'lucide:chart-column',
   '/Main/Share': 'lucide:share-2',
