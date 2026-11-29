@@ -48,6 +48,31 @@ def _extract_token(request: Request) -> str:
     return token
 
 
+def is_secure_request(request: Request) -> bool:
+    """请求是否经 HTTPS 到达：直连 TLS，或被 Cloudflare / nginx 以 https 转发。"""
+    forwarded = (request.headers.get("x-forwarded-proto") or "").split(",")[0].strip().lower()
+    if forwarded:
+        return forwarded == "https"
+    return request.url.scheme == "https"
+
+
+def set_auth_cookie(request: Request, response: Response, token: str) -> None:
+    """下发登录 Cookie。
+
+    Secure 跟随请求协议，同一套部署可以同时服务 HTTPS 隧道与局域网 HTTP：
+    经隧道访问时带 Secure，局域网明文访问时不带，否则图片流拿不到 Cookie。
+    """
+    response.set_cookie(
+        COOKIE_NAME,
+        token,
+        max_age=settings.jwt_expire_minutes * 60,
+        httponly=True,
+        secure=is_secure_request(request),
+        samesite="lax",
+        path=COOKIE_PATH,
+    )
+
+
 def get_current_user(
     request: Request, response: Response, db: Session = Depends(get_db)
 ) -> UserContext:
@@ -85,15 +110,7 @@ def get_current_user(
     role = role_code_of(db, user.id)
     # 兼容旧会话：把 /api/photo 作用域的 Cookie 迁移到 /api，覆盖照片库缩略图
     if request.cookies.get(COOKIE_NAME):
-        response.set_cookie(
-            COOKIE_NAME,
-            token,
-            max_age=settings.jwt_expire_minutes * 60,
-            httponly=True,
-            secure=settings.env == "prod",
-            samesite="lax",
-            path=COOKIE_PATH,
-        )
+        set_auth_cookie(request, response, token)
     if seconds_remaining(payload) <= settings.jwt_refresh_threshold_minutes * 60:
         new_token, _, expires = create_token(
             user_id=user.id,
@@ -103,15 +120,7 @@ def get_current_user(
             jti=jti,
         )
         response.headers["token"] = new_token
-        response.set_cookie(
-            COOKIE_NAME,
-            new_token,
-            max_age=settings.jwt_expire_minutes * 60,
-            httponly=True,
-            secure=settings.env == "prod",
-            samesite="lax",
-            path=COOKIE_PATH,
-        )
+        set_auth_cookie(request, response, new_token)
         session.expires_at = expires
         db.commit()
 

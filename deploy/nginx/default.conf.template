@@ -2,6 +2,45 @@ limit_req_zone $binary_remote_addr zone=login:10m rate=10r/m;
 
 proxy_cache_path /var/cache/nginx/photo levels=1:2 keys_zone=photo_cache:10m max_size=2g inactive=30d use_temp_path=off;
 
+# 经 Cloudflare 隧道回源时取真实客户端 IP，只信任 Cloudflare 网段：
+# 否则 $remote_addr 全是隧道出口 IP，登录限流与登录日志都会失真
+set_real_ip_from 173.245.48.0/20;
+set_real_ip_from 103.21.244.0/22;
+set_real_ip_from 103.22.200.0/22;
+set_real_ip_from 103.31.4.0/22;
+set_real_ip_from 141.101.64.0/18;
+set_real_ip_from 108.162.192.0/18;
+set_real_ip_from 190.93.240.0/20;
+set_real_ip_from 188.114.96.0/20;
+set_real_ip_from 197.234.240.0/22;
+set_real_ip_from 198.41.128.0/17;
+set_real_ip_from 162.158.0.0/15;
+set_real_ip_from 104.16.0.0/13;
+set_real_ip_from 104.24.0.0/14;
+set_real_ip_from 172.64.0.0/13;
+set_real_ip_from 131.0.72.0/22;
+set_real_ip_from 2400:cb00::/32;
+set_real_ip_from 2606:4700::/32;
+set_real_ip_from 2803:f800::/32;
+set_real_ip_from 2405:b500::/32;
+set_real_ip_from 2405:8100::/32;
+set_real_ip_from 2a06:98c0::/29;
+set_real_ip_from 2c0f:f248::/32;
+# cloudflared 跑在宿主机时，回源对端是 Docker 网关（私网地址），需一并信任才能取到 CF-Connecting-IP；
+# 局域网直连不会带该请求头，$remote_addr 仍是设备自身地址
+set_real_ip_from 10.0.0.0/8;
+set_real_ip_from 172.16.0.0/12;
+set_real_ip_from 192.168.0.0/16;
+set_real_ip_from fd00::/8;
+real_ip_header CF-Connecting-IP;
+
+# Cloudflare 终止 TLS 后会带 X-Forwarded-Proto；局域网直连时退回实际协议
+map $http_x_forwarded_proto $forwarded_proto {
+    default $scheme;
+    http    http;
+    https   https;
+}
+
 server {
     listen ${WEB_PORT};
     server_name _;
@@ -31,8 +70,8 @@ server {
         proxy_pass http://${API_UPSTREAM}/auth/login;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $forwarded_proto;
     }
 
     location /api/photo/ {
@@ -44,8 +83,8 @@ server {
         add_header X-Cache-Status $upstream_cache_status always;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $forwarded_proto;
     }
 
     location /api/map/tile/ {
@@ -57,8 +96,8 @@ server {
         add_header X-Cache-Status $upstream_cache_status always;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $forwarded_proto;
     }
 
     location /api/ {
@@ -67,8 +106,8 @@ server {
         proxy_set_header X-Request-ID $request_id;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $forwarded_proto;
     }
 
     location / {
