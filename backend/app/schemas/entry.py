@@ -27,6 +27,8 @@ class PhotoOut(CamelModel):
     mime_type: str
     origin: str = "upload"
     taken_at: OptDateTimeStr = None
+    # 只知日期、没有真实拍摄时间时为 true（taken_at 仅用于排序）
+    time_unknown: bool = False
     caption: str = ""
     caption_source: str = "none"
     ai_state: str = "disabled"

@@ -131,6 +131,11 @@
               <a-tooltip :title="immichHint">
                 <a-button @click="openImmich">从照片库导入</a-button>
               </a-tooltip>
+              <a-tooltip
+                title="批量选择旧照片，按拍摄时间自动归到当天；读不到时间的可批量指定日期，并自动补 AI 注释"
+              >
+                <a-button @click="backfillOpen = true">回填旧照片</a-button>
+              </a-tooltip>
               <a-tooltip :title="`回收站保留 ${trashKeepDays} 天，期间可恢复或彻底删除`">
                 <a-button @click="trashOpen = true">
                   回收站<span v-if="trashCount" class="trash-count">{{ trashCount }}</span>
@@ -176,6 +181,10 @@
                   <p v-if="photo.place || photo.city" class="ai-note-place">
                     <AppIcon name="lucide:map-pin" :size="12" />
                     {{ photo.place || photo.city }}
+                  </p>
+                  <p v-if="photo.timeUnknown" class="ai-note-place">
+                    <AppIcon name="lucide:clock" :size="12" />
+                    时间未知（只知日期）
                   </p>
                   <p class="ai-note-text">{{ photo.caption || '（无描述）' }}</p>
                   <div v-if="photo.aiKeywords?.length" class="ai-note-tags">
@@ -271,6 +280,7 @@
 
     <HistoryDrawer v-model:open="historyOpen" :date="date" />
     <TrashDrawer v-model:open="trashOpen" @changed="onTrashChanged" />
+    <BackfillDrawer v-model:open="backfillOpen" @changed="onBackfillChanged" />
   </div>
 </template>
 
@@ -283,6 +293,7 @@ import { useStore } from 'vuex'
 
 import { authApi, entryApi, immichApi, photoApi, tagApi } from '@/api/api'
 import AppIcon from '@/components/AppIcon.vue'
+import BackfillDrawer from '@/components/BackfillDrawer.vue'
 import PhotoGrid from '@/components/PhotoGrid.vue'
 import HistoryDrawer from '@/components/HistoryDrawer.vue'
 import RefreshButton from '@/components/RefreshButton.vue'
@@ -314,6 +325,7 @@ const lastUpdated = ref(null)
 const historyOpen = ref(false)
 const trashOpen = ref(false)
 const trashCount = ref(0)
+const backfillOpen = ref(false)
 const draftLoading = ref(false)
 const tagOptions = ref([])
 const recentTags = ref([])
@@ -499,6 +511,12 @@ function bumpVersions() {
 function onTrashChanged() {
   bumpVersions()
   load()
+}
+
+/* 回填可能改动多天照片，只刷新当前页；有未保存内容时保留输入 */
+function onBackfillChanged() {
+  bumpVersions()
+  if (!dirty.value) load()
 }
 
 async function generateDraft() {

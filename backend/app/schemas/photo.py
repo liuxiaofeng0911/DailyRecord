@@ -2,7 +2,7 @@ from datetime import date, datetime
 
 from pydantic import Field
 
-from .common import CamelModel, DateTimeStr, StrId
+from .common import CamelModel, DateStr, DateTimeStr, StrId
 
 
 class PhotoUpdateRequest(CamelModel):
@@ -58,6 +58,26 @@ class AiBackfillRequest(CamelModel):
 class AiStatusRequest(CamelModel):
     start: date
     end: date
+
+
+class AssignDatesRequest(CamelModel):
+    """把待归日的照片批量指派到某一天。"""
+
+    date: date
+    ids: list[StrId] = Field(default_factory=list)
+
+
+class BackfillDaySummary(CamelModel):
+    date: DateStr
+    count: int
+
+
+class BackfillResult(CamelModel):
+    imported: int = 0
+    dated: list[BackfillDaySummary] = Field(default_factory=list)
+    undated: list = Field(default_factory=list)
+    errors: list[UploadError] = Field(default_factory=list)
+    limit: int = 0
 
 
 class ImmichAsset(CamelModel):

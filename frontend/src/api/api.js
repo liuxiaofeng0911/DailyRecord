@@ -25,6 +25,9 @@ export const entryApi = {
 
 export const photoApi = {
   upload: (formData, config) => Upload('/photo/upload', formData, config),
+  batchImport: (formData, config) => Upload('/photo/import/batch', formData, config),
+  undated: () => Post('/photo/import/undated'),
+  assignDates: (payload) => Post('/photo/import/assign', payload),
   list: (payload) => Post('/photo/list', payload),
   update: (payload) => Post('/photo/update', payload),
   remove: (id) => Post('/photo/delete', { id }),

@@ -23,6 +23,8 @@ class Photo(CommonFields, Base):
     media_type: Mapped[str] = mapped_column(String(8), nullable=False, default="IMAGE")
     origin: Mapped[str] = mapped_column(String(8), nullable=False, default="upload")
     taken_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, index=True)
+    # 人工只指定了日期、没有真实拍摄时间：taken_at 仅取当天 00:00 用于排序，不代表实际时刻
+    time_unknown: Mapped[bool] = mapped_column(default=False, nullable=False)
     caption: Mapped[str] = mapped_column(Text, nullable=False, default="")
     caption_source: Mapped[str] = mapped_column(String(8), nullable=False, default="none")
     ai_state: Mapped[str] = mapped_column(String(12), nullable=False, default="disabled")

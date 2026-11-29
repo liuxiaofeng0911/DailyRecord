@@ -69,6 +69,7 @@ def export_entries(
                             "takenAt": photo.taken_at.strftime("%Y-%m-%d %H:%M:%S")
                             if photo.taken_at
                             else None,
+                            "timeUnknown": bool(photo.time_unknown),
                             "caption": photo.caption,
                             "immichAssetId": photo.immich_asset_id,
                         }
@@ -97,7 +98,8 @@ def export_entries(
                 lines.append("")
             for photo in active_photos(list(entry.photos)):
                 caption = photo.caption or photo.media_type
-                lines.append(f"- {caption}（{photo.media_type}）")
+                time_note = "，时间未知" if photo.time_unknown else ""
+                lines.append(f"- {caption}（{photo.media_type}{time_note}）")
             lines.append("")
         content = "\n".join(lines)
         mime = "text/markdown"
