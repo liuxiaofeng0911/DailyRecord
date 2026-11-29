@@ -80,6 +80,7 @@
                   type="button"
                   class="tag-chip"
                   :class="{ active: tags.includes(tag.name) }"
+                  :title="`快速切换标签「${tag.name}」`"
                   @click="toggleTag(tag.name)"
                 >
                   <AppIcon :name="resolveTagIcon(tag.name)" :size="13" />
@@ -146,7 +147,12 @@
           <a-empty v-else description="还没有照片，先记录一下今天吧" />
 
           <div v-if="captionPhotos.length" class="ai-notes">
-            <button type="button" class="ai-notes-head" @click="aiNotesOpen = !aiNotesOpen">
+            <button
+              type="button"
+              class="ai-notes-head"
+              :title="aiNotesOpen ? '收起 AI 照片注释' : '展开 AI 照片注释'"
+              @click="aiNotesOpen = !aiNotesOpen"
+            >
               <strong>AI 照片注释</strong>
               <span class="muted">{{ captionPhotos.length }} 条</span>
               <span class="ai-notes-toggle">{{ aiNotesOpen ? '收起' : '展开' }}</span>
@@ -168,6 +174,7 @@
                       :key="keyword"
                       type="button"
                       class="ai-keyword"
+                      :title="`搜索包含「${keyword}」的记录`"
                       @click.stop="openKeyword(keyword)"
                     >
                       #{{ keyword }}
@@ -243,6 +250,7 @@
             type="primary"
             :disabled="!selectedAssets.length"
             :loading="immichImporting"
+            :title="`把已选的 ${selectedAssets.length} 张照片加入当天记录`"
             @click="importSelected"
           >
             导入所选
@@ -658,6 +666,8 @@ function removePhoto(photo) {
     okText: '删除',
     okType: 'danger',
     cancelText: '取消',
+    okButtonProps: { title: '确认删除这张照片' },
+    cancelButtonProps: { title: '取消并关闭弹窗' },
     onOk: async () => {
       await photoApi.remove(photo.id)
       photos.value = photos.value.filter((item) => item.id !== photo.id)
@@ -676,6 +686,8 @@ function removeEntry() {
     content: '文字、标签与封面会删除，照片引用会保留。',
     okText: '删除',
     okType: 'danger',
+    okButtonProps: { title: '确认删除当天记录' },
+    cancelButtonProps: { title: '取消并关闭弹窗' },
     onOk: async () => {
       await entryApi.remove(date.value)
       message.success('记录已删除')

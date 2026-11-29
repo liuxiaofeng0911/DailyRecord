@@ -5,7 +5,7 @@
         <h2 class="page-title">角色管理</h2>
         <p class="page-subtitle">维护角色及其可见的菜单范围。</p>
       </div>
-      <a-button type="primary" @click="openCreate">新增角色</a-button>
+      <a-button type="primary" title="新建一个角色" @click="openCreate">新增角色</a-button>
     </div>
 
     <section class="surface">
@@ -25,11 +25,19 @@
           </template>
           <template v-else-if="column.key === 'action'">
             <a-space>
-              <a-button type="link" size="small" @click="openEdit(record)">编辑</a-button>
+              <a-button
+                type="link"
+                size="small"
+                title="修改该角色的名称、描述与状态"
+                @click="openEdit(record)"
+              >
+                编辑
+              </a-button>
               <a-button
                 type="link"
                 size="small"
                 :disabled="record.code === 'OWNER'"
+                title="配置该角色可见的菜单范围"
                 @click="openMenus(record)"
               >
                 菜单权限
@@ -44,6 +52,8 @@
       v-model:open="editorOpen"
       :title="editor.id ? '编辑角色' : '新增角色'"
       :confirm-loading="saving"
+      :ok-button-props="{ title: '保存角色并关闭' }"
+      :cancel-button-props="{ title: '取消并关闭弹窗' }"
       @ok="save"
     >
       <a-form layout="vertical">
@@ -70,6 +80,8 @@
       :title="`菜单权限 · ${menuRole?.name || ''}`"
       :confirm-loading="menuSaving"
       width="560px"
+      :ok-button-props="{ title: '保存菜单权限并关闭' }"
+      :cancel-button-props="{ title: '取消并关闭弹窗' }"
       @ok="saveMenus"
     >
       <p class="muted menu-tip">勾选该角色登录后可见的菜单；OWNER 固定拥有全部菜单。</p>

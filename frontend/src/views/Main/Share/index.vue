@@ -72,6 +72,7 @@
             type="primary"
             :loading="savingConfig"
             :disabled="!config.shareEnabled"
+            title="保存组织内允许查看与想查看的人员配置"
             @click="saveConfig"
           >
             保存配置

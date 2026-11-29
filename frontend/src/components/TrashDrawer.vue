@@ -8,7 +8,15 @@
   >
     <div class="trash-head">
       <span class="muted">删除后保留 {{ keepDays }} 天，到期自动清理；期间可恢复。</span>
-      <a-button size="small" type="link" :loading="loading" @click="load">刷新</a-button>
+      <a-button
+        size="small"
+        type="link"
+        :loading="loading"
+        title="重新加载回收站列表"
+        @click="load"
+      >
+        刷新
+      </a-button>
     </div>
 
     <div v-if="items.length" class="trash-toolbar">
@@ -20,10 +28,21 @@
         全选
       </a-checkbox>
       <a-space>
-        <a-button size="small" :disabled="!selected.length" @click="restore(selected)">
+        <a-button
+          size="small"
+          :disabled="!selected.length"
+          title="把所选照片恢复到原来的记录"
+          @click="restore(selected)"
+        >
           恢复所选
         </a-button>
-        <a-button size="small" danger :disabled="!selected.length" @click="confirmPurge(selected)">
+        <a-button
+          size="small"
+          danger
+          :disabled="!selected.length"
+          title="永久删除所选照片，无法恢复"
+          @click="confirmPurge(selected)"
+        >
           彻底删除
         </a-button>
       </a-space>
@@ -47,8 +66,21 @@
             </div>
             <div class="days-left">剩余 {{ item.daysLeft }} 天</div>
             <div class="trash-actions">
-              <a-button size="small" type="link" @click="restore([item.id])">恢复</a-button>
-              <a-button size="small" type="link" danger @click="confirmPurge([item.id])">
+              <a-button
+                size="small"
+                type="link"
+                title="恢复这张照片到原来的记录"
+                @click="restore([item.id])"
+              >
+                恢复
+              </a-button>
+              <a-button
+                size="small"
+                type="link"
+                danger
+                title="永久删除这张照片，无法恢复"
+                @click="confirmPurge([item.id])"
+              >
                 彻底删除
               </a-button>
             </div>
@@ -151,6 +183,8 @@ function confirmPurge(ids) {
     okText: '彻底删除',
     okType: 'danger',
     cancelText: '取消',
+    okButtonProps: { title: '确认永久删除所选照片' },
+    cancelButtonProps: { title: '取消并关闭弹窗' },
     onOk: async () => {
       const result = await photoApi.trashPurge(ids)
       message.success(`已彻底删除 ${result.purged} 张照片`)

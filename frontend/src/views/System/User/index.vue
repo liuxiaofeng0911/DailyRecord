@@ -5,7 +5,7 @@
         <h2 class="page-title">用户管理</h2>
         <p class="page-subtitle">管理账号、角色与启用状态，仅所有者可见。</p>
       </div>
-      <a-button type="primary" @click="openCreate">新增用户</a-button>
+      <a-button type="primary" title="新建一个用户账号" @click="openCreate">新增用户</a-button>
     </div>
 
     <section class="surface">
@@ -15,8 +15,8 @@
           <a-select-option value="Y">启用</a-select-option>
           <a-select-option value="N">禁用</a-select-option>
         </a-select>
-        <a-button type="primary" @click="load(1)">查询</a-button>
-        <a-button @click="resetQuery">重置</a-button>
+        <a-button type="primary" title="按关键词与状态筛选用户" @click="load(1)">查询</a-button>
+        <a-button title="清空筛选条件" @click="resetQuery">重置</a-button>
       </div>
 
       <a-table
@@ -46,13 +46,28 @@
           </template>
           <template v-else-if="column.key === 'action'">
             <a-space>
-              <a-button type="link" size="small" @click="openEdit(record)">编辑</a-button>
-              <a-button type="link" size="small" @click="openReset(record)">重置密码</a-button>
+              <a-button
+                type="link"
+                size="small"
+                title="修改该用户的资料、角色与组织"
+                @click="openEdit(record)"
+              >
+                编辑
+              </a-button>
+              <a-button
+                type="link"
+                size="small"
+                title="为该用户设置新的登录密码"
+                @click="openReset(record)"
+              >
+                重置密码
+              </a-button>
               <a-button
                 type="link"
                 size="small"
                 danger
                 :disabled="record.userActive !== 'Y'"
+                title="禁用该账号，禁止其继续登录"
                 @click="disableUser(record)"
               >
                 禁用
@@ -77,6 +92,8 @@
       v-model:open="editorOpen"
       :title="editor.id ? '编辑用户' : '新增用户'"
       :confirm-loading="saving"
+      :ok-button-props="{ title: '保存用户并关闭' }"
+      :cancel-button-props="{ title: '取消并关闭弹窗' }"
       @ok="saveUser"
     >
       <a-form layout="vertical">
@@ -112,6 +129,8 @@
       v-model:open="resetOpen"
       title="重置密码"
       :confirm-loading="saving"
+      :ok-button-props="{ title: '确认重置该用户密码' }"
+      :cancel-button-props="{ title: '取消并关闭弹窗' }"
       @ok="resetPassword"
     >
       <p class="muted">重置后该用户所有登录会话会立即失效。</p>
@@ -279,6 +298,8 @@ function disableUser(record) {
     content: '该用户的所有会话会立即失效。',
     okText: '禁用',
     okType: 'danger',
+    okButtonProps: { title: '确认禁用该账号' },
+    cancelButtonProps: { title: '取消并关闭弹窗' },
     onOk: async () => {
       await systemApi.userDelete(record.id)
       message.success('已禁用')

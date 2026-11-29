@@ -8,7 +8,14 @@
     <section class="surface">
       <div class="row-between section-head">
         <strong>注册模式</strong>
-        <a-button type="primary" :loading="saving" @click="saveRegisterMode">保存</a-button>
+        <a-button
+          type="primary"
+          :loading="saving"
+          title="保存注册模式设置"
+          @click="saveRegisterMode"
+        >
+          保存
+        </a-button>
       </div>
       <a-spin :spinning="loading">
         <a-radio-group v-model:value="registerMode" :disabled="loading">
@@ -35,7 +42,14 @@
         <strong>业务配置</strong>
         <div class="config-actions">
           <span class="muted">保存后立即生效，无需重启</span>
-          <a-button type="primary" :loading="configSaving" @click="saveBusinessConfig">保存</a-button>
+          <a-button
+            type="primary"
+            :loading="configSaving"
+            title="保存业务配置，立即生效"
+            @click="saveBusinessConfig"
+          >
+            保存
+          </a-button>
         </div>
       </div>
       <a-spin :spinning="loading">
@@ -90,7 +104,13 @@
         <a-space>
           <a-input-number v-model:value="inviteDays" :min="1" :max="30" size="small" />
           <span class="muted">天后过期</span>
-          <a-button type="primary" size="small" :loading="inviteCreating" @click="createInvite">
+          <a-button
+            type="primary"
+            size="small"
+            :loading="inviteCreating"
+            title="生成一个只在本次展示的邀请码"
+            @click="createInvite"
+          >
             生成邀请码
           </a-button>
         </a-space>
@@ -100,7 +120,7 @@
         <template #description>
           <div class="invite-code">
             <code>{{ newInvite.code }}</code>
-            <a-button size="small" @click="copyInvite">复制</a-button>
+            <a-button size="small" title="复制邀请码到剪贴板" @click="copyInvite">复制</a-button>
           </div>
           <p class="muted">有效期至 {{ newInvite.expiresAt }}</p>
         </template>
@@ -140,7 +160,14 @@
         <strong>照片库（Immich）</strong>
         <div class="photo-head">
           <a-tag :color="photoTagColor">{{ photoTagText }}</a-tag>
-          <a-button size="small" :loading="photoLoading" @click="loadImmich">重新检测</a-button>
+          <a-button
+            size="small"
+            :loading="photoLoading"
+            title="重新检测照片库连接状态"
+            @click="loadImmich"
+          >
+            重新检测
+          </a-button>
         </div>
       </div>
       <p class="muted info-text">{{ photoDetail }}</p>

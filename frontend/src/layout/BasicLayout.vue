@@ -30,6 +30,7 @@
             type="button"
             class="icon-button"
             aria-label="折叠菜单"
+            title="折叠或展开侧边栏"
             @click="toggleCollapse"
           >
             ☰
@@ -49,7 +50,12 @@
           </a-tooltip>
           <ThemeSelect />
           <a-dropdown :menu="userMenu" trigger="click">
-            <button type="button" class="user-button" :aria-label="`${username} 的菜单`">
+            <button
+              type="button"
+              class="user-button"
+              :aria-label="`${username} 的菜单`"
+              title="账号菜单：账户设置、退出登录"
+            >
               <span class="avatar" role="img" :aria-label="`${username}头像`">
                 <img v-if="avatarUrl" :src="avatarUrl" alt="" />
                 <template v-else>{{ initial }}</template>
@@ -91,6 +97,7 @@
         :key="item.key"
         type="button"
         :class="{ active: selectedKeys.includes(item.key) }"
+        :title="`打开${item.label}`"
         @click="router.push(item.path)"
       >
         <AppIcon :name="item.icon" :size="18" />

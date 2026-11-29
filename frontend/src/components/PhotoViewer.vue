@@ -6,7 +6,13 @@
           <span class="pv-name">{{ title }}</span>
           <span v-if="photos.length > 1" class="pv-count">{{ index + 1 }} / {{ photos.length }}</span>
         </div>
-        <button type="button" class="pv-icon" aria-label="关闭" @click="close">
+        <button
+          type="button"
+          class="pv-icon"
+          aria-label="关闭"
+          title="关闭预览（Esc）"
+          @click="close"
+        >
           <AppIcon name="lucide:x" :size="20" />
         </button>
       </div>
@@ -24,6 +30,7 @@
           type="button"
           class="pv-nav prev"
           aria-label="上一张"
+          title="查看上一张（←）"
           @click.stop="go(-1)"
         >
           <AppIcon name="lucide:chevron-left" :size="26" />
@@ -58,6 +65,7 @@
           type="button"
           class="pv-nav next"
           aria-label="下一张"
+          title="查看下一张（→）"
           @click.stop="go(1)"
         >
           <AppIcon name="lucide:chevron-right" :size="26" />
@@ -89,7 +97,14 @@
             </button>
           </a-tooltip>
           <span class="pv-divider" />
-          <button type="button" class="pv-text-btn" @click="resetTransform">还原</button>
+          <button
+            type="button"
+            class="pv-text-btn"
+            title="恢复原始缩放与旋转"
+            @click="resetTransform"
+          >
+            还原
+          </button>
         </template>
         <span v-else class="pv-hint">视频不支持旋转缩放，可用两侧按钮切换</span>
       </div>

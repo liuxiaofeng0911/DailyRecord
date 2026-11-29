@@ -5,6 +5,8 @@
     :confirm-loading="loading"
     ok-text="确认修改"
     cancel-text="取消"
+    :ok-button-props="{ title: '确认修改登录密码' }"
+    :cancel-button-props="{ title: '取消并关闭弹窗' }"
     @ok="submit"
     @cancel="$emit('update:open', false)"
   >

@@ -5,19 +5,25 @@
         <h2 class="page-title">搜索</h2>
         <p class="page-subtitle">用一个词、一个日期或一种心情，找回那一天。</p>
       </div>
-      <a-button type="primary" @click="$router.push('/Main/Today')">记今天</a-button>
+      <a-button type="primary" title="记录今天的内容" @click="$router.push('/Main/Today')">
+        记今天
+      </a-button>
     </div>
 
     <section class="surface search-card">
-      <a-input-search
-        v-model:value="filters.keyword"
-        class="search-input"
-        size="large"
-        placeholder="搜索正文、照片描述与关键词，如 海边、散步"
-        allow-clear
-        enter-button="搜索"
-        @search="applyFilters"
-      />
+      <div class="search-bar">
+        <a-input
+          v-model:value="filters.keyword"
+          class="search-input"
+          size="large"
+          placeholder="搜索正文、照片描述与关键词，如 海边、散步"
+          allow-clear
+          @press-enter="applyFilters"
+        />
+        <a-button type="primary" size="large" title="按关键词搜索记录" @click="applyFilters">
+          搜索
+        </a-button>
+      </div>
       <div class="filter-row">
         <a-range-picker v-model:value="filters.range" format="YYYY-MM-DD" />
         <a-select
@@ -41,8 +47,10 @@
           style="width: 150px"
           @press-enter="applyFilters"
         />
-        <a-button type="primary" @click="applyFilters">筛选</a-button>
-        <a-button @click="resetFilters">重置</a-button>
+        <a-button type="primary" title="按当前关键词与筛选条件搜索" @click="applyFilters">
+          筛选
+        </a-button>
+        <a-button title="清空全部搜索与筛选条件" @click="resetFilters">重置</a-button>
       </div>
       <p class="muted search-tip">
         关键词会同时匹配正文、照片 AI 描述与关键词；只选日期/心情/标签也可以浏览。
@@ -363,7 +371,14 @@ onActivated(() => {
 }
 
 .search-input {
-  max-width: 640px;
+  flex: 1;
+  min-width: 0;
+}
+
+.search-bar {
+  display: flex;
+  gap: 8px;
+  max-width: 720px;
 }
 
 .filter-row {
@@ -519,8 +534,21 @@ mark {
 }
 
 @media (max-width: 768px) {
-  .search-input {
+  .search-bar {
     max-width: none;
+    width: 100%;
+  }
+
+  .filter-row {
+    flex-direction: column;
+    align-items: stretch;
+
+    :deep(.ant-picker),
+    :deep(.ant-select),
+    :deep(.ant-input-affix-wrapper),
+    :deep(.ant-btn) {
+      width: 100% !important;
+    }
   }
 
   .result-card {

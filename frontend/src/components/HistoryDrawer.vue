@@ -8,7 +8,15 @@
   >
     <div class="history-head">
       <span class="muted">{{ date }} · 按时间倒序</span>
-      <a-button size="small" type="link" :loading="loading" @click="load(page)">刷新</a-button>
+      <a-button
+        size="small"
+        type="link"
+        :loading="loading"
+        title="重新加载这一天的修改记录"
+        @click="load(page)"
+      >
+        刷新
+      </a-button>
     </div>
 
     <a-spin :spinning="loading">

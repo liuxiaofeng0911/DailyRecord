@@ -40,11 +40,19 @@
           @press-enter="applyFilters"
         />
         <a-range-picker v-model:value="filters.range" format="YYYY-MM-DD" />
-        <a-button type="primary" @click="applyFilters">筛选</a-button>
-        <a-button @click="resetFilters">重置</a-button>
+        <a-button type="primary" title="按关键词、心情、标签与日期范围筛选" @click="applyFilters">
+          筛选
+        </a-button>
+        <a-button title="清空全部筛选条件" @click="resetFilters">重置</a-button>
       </div>
       <div class="preset-row">
-        <a-button v-for="preset in presets" :key="preset.label" size="small" @click="applyPreset(preset)">
+        <a-button
+          v-for="preset in presets"
+          :key="preset.label"
+          size="small"
+          :title="`快速查看${preset.label}的记录`"
+          @click="applyPreset(preset)"
+        >
           {{ preset.label }}
         </a-button>
       </div>
@@ -148,6 +156,7 @@
           block
           :loading="aiRunning"
           :disabled="!aiRange?.length"
+          title="按所选日期范围开始为照片补注释"
           @click="startBackfill"
         >
           {{ aiRunning ? '处理中…' : '开始补注释' }}

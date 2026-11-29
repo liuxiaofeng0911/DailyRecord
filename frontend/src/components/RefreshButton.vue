@@ -3,6 +3,7 @@
     type="button"
     class="refresh-button"
     :aria-label="'刷新数据'"
+    :title="loading ? '正在刷新数据' : '重新加载当前页面数据'"
     :disabled="loading"
     @click="$emit('refresh')"
   >

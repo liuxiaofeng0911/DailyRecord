@@ -33,7 +33,14 @@
             <a-checkbox v-model:checked="form.rememberMe">记住账号</a-checkbox>
             <router-link to="/Register">注册新账号</router-link>
           </div>
-          <a-button type="primary" size="large" block :loading="loading" @click="submit">
+          <a-button
+            type="primary"
+            size="large"
+            block
+            :loading="loading"
+            title="登录并进入今天页面"
+            @click="submit"
+          >
             登录
           </a-button>
         </a-form>

@@ -6,8 +6,10 @@
         <p class="page-subtitle">维护组织层级与成员，按组织控制共享开关。</p>
       </div>
       <a-space>
-        <a-button @click="openShare()">成员记录共享</a-button>
-        <a-button type="primary" @click="openCreate()">新增组织</a-button>
+        <a-button title="查看并配置所选组织的共享开关与成员记录" @click="openShare()">
+          成员记录共享
+        </a-button>
+        <a-button type="primary" title="新建一个组织" @click="openCreate()">新增组织</a-button>
       </a-space>
     </div>
 
@@ -42,15 +44,44 @@
           </template>
           <template v-else-if="column.key === 'action'">
             <a-space>
-              <a-button type="link" size="small" @click="openMembers(record)">成员</a-button>
-              <a-button type="link" size="small" @click="openShare(record)">共享记录</a-button>
-              <a-button type="link" size="small" @click="openCreate(record)">新增子组织</a-button>
-              <a-button type="link" size="small" @click="openEdit(record)">编辑</a-button>
+              <a-button
+                type="link"
+                size="small"
+                title="维护该组织的成员名单"
+                @click="openMembers(record)"
+              >
+                成员
+              </a-button>
+              <a-button
+                type="link"
+                size="small"
+                title="查看该组织的共享记录"
+                @click="openShare(record)"
+              >
+                共享记录
+              </a-button>
+              <a-button
+                type="link"
+                size="small"
+                title="在该组织下新增子组织"
+                @click="openCreate(record)"
+              >
+                新增子组织
+              </a-button>
+              <a-button
+                type="link"
+                size="small"
+                title="修改该组织的名称与排序"
+                @click="openEdit(record)"
+              >
+                编辑
+              </a-button>
               <a-button
                 type="link"
                 size="small"
                 danger
                 :disabled="record.id === '1'"
+                title="删除该组织，存在子组织或成员时会拒绝"
                 @click="remove(record)"
               >
                 删除
@@ -65,6 +96,8 @@
       v-model:open="memberOpen"
       :title="`组织成员${memberOrg ? '：' + memberOrg.orgName : ''}`"
       :confirm-loading="memberSaving"
+      :ok-button-props="{ title: '保存成员名单并关闭' }"
+      :cancel-button-props="{ title: '取消并关闭弹窗' }"
       @ok="saveMembers"
     >
       <p class="muted member-hint">
@@ -86,6 +119,8 @@
       v-model:open="editorOpen"
       :title="editor.id ? '编辑组织' : '新增组织'"
       :confirm-loading="saving"
+      :ok-button-props="{ title: '保存组织并关闭' }"
+      :cancel-button-props="{ title: '取消并关闭弹窗' }"
       @ok="save"
     >
       <a-form layout="vertical">
@@ -286,6 +321,8 @@ function remove(record) {
     content: '存在下级组织或用户时无法删除，请先处理。',
     okText: '删除',
     okType: 'danger',
+    okButtonProps: { title: '确认删除该组织' },
+    cancelButtonProps: { title: '取消并关闭弹窗' },
     onOk: async () => {
       await systemApi.orgDelete(record.id)
       message.success('组织已删除')
