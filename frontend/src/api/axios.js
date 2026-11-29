@@ -1,14 +1,14 @@
 import axios from 'axios'
 import { message } from 'antdv-next'
 
-const TOKEN_KEY = 'dr:token'
+// 旧版本把 Token 存在 localStorage；现在登录态只在 HttpOnly Cookie 里，启动时清掉历史残留
+localStorage.removeItem('dr:token')
 
 let expiring = false
 
 function handleLoginExpired() {
   if (expiring) return
   expiring = true
-  localStorage.removeItem(TOKEN_KEY)
   localStorage.removeItem('dr:user')
   window.dispatchEvent(new CustomEvent('dr-login-expired'))
   setTimeout(() => {
@@ -19,18 +19,10 @@ function handleLoginExpired() {
   }, 300)
 }
 
-const service = axios.create({ baseURL: '/api', timeout: 30000 })
-
-service.interceptors.request.use((config) => {
-  const token = localStorage.getItem(TOKEN_KEY)
-  if (token) config.headers.Authorization = token
-  return config
-})
+const service = axios.create({ baseURL: '/api', timeout: 30000, withCredentials: true })
 
 service.interceptors.response.use(
   (response) => {
-    const renewed = response.headers?.token
-    if (renewed) localStorage.setItem(TOKEN_KEY, renewed)
     const data = response.data
     if (data && typeof data === 'object' && 'code' in data) {
       if (data.code === 200) return data.data
@@ -46,7 +38,7 @@ service.interceptors.response.use(
   },
   (error) => {
     const status = error.response?.status
-    if (status === 401 || status === 403) {
+    if (status === 401) {
       handleLoginExpired()
     }
     if (!error.config?.silent) {
@@ -73,5 +65,4 @@ export function Upload(url, formData, config = {}) {
   })
 }
 
-export { TOKEN_KEY }
 export default service

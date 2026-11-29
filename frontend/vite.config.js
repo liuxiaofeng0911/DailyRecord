@@ -16,7 +16,8 @@ export default defineConfig(({ mode }) => {
   const apiProxy = {
     '/api': {
       target: apiTarget,
-      changeOrigin: true,
+      // 保留浏览器 Host，后端要拿它和 Origin 比对做同源校验（防 CSRF）
+      changeOrigin: false,
       rewrite: (path) => path.replace(/^\/api/, ''),
     },
     '/immich': {

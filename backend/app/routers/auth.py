@@ -214,7 +214,7 @@ async def register(
         db.rollback()
 
     _set_cookie(request, response, token)
-    return ok(LoginData(token=token, user_info=_user_info(db, user, role_code)))
+    return ok(LoginData(user_info=_user_info(db, user, role_code)))
 
 
 @router.post("/login")
@@ -274,7 +274,7 @@ def login(
     db.commit()
 
     _set_cookie(request, response, token)
-    return ok(LoginData(token=token, user_info=_user_info(db, user, role)))
+    return ok(LoginData(user_info=_user_info(db, user, role)))
 
 
 @router.post("/logout")
@@ -423,4 +423,4 @@ def refresh(
     db.commit()
     _set_cookie(request, response, token)
     expires_in = int(timedelta(minutes=settings.jwt_expire_minutes).total_seconds())
-    return ok({"token": token, "expiresIn": expires_in})
+    return ok({"expiresIn": expires_in})

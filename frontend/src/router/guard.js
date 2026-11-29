@@ -9,16 +9,17 @@ const PUBLIC_PATHS = ['/', '/Login', '/Register', '/404']
 export function setupGuard(router) {
   router.beforeEach(async (to) => {
     document.title = to.meta?.title ? `${to.meta.title} · 每日记录` : '每日记录'
-    const token = localStorage.getItem('dr:token')
+    // 登录态在 HttpOnly Cookie 里，前端只凭缓存的用户信息判断是否已登录
+    const signedIn = Boolean(localStorage.getItem('dr:user'))
 
     if (PUBLIC_PATHS.includes(to.path)) {
-      if (token && (to.path === '/Login' || to.path === '/Register')) {
+      if (signedIn && (to.path === '/Login' || to.path === '/Register')) {
         return HOME_PATH
       }
       return true
     }
 
-    if (!token) {
+    if (!signedIn) {
       return { path: LOGIN_PATH, query: { redirect: to.fullPath } }
     }
 

@@ -39,13 +39,8 @@ class UserContext:
 
 
 def _extract_token(request: Request) -> str:
-    header = request.headers.get("Authorization") or ""
-    token = header.strip()
-    if token.lower().startswith("bearer "):
-        token = token[7:].strip()
-    if not token and request.url.path.startswith(("/photo", "/immich", "/person", "/map")):
-        token = request.cookies.get(COOKIE_NAME, "")
-    return token
+    """登录态只从 HttpOnly Cookie 读取，前端不持有 Token。"""
+    return request.cookies.get(COOKIE_NAME, "")
 
 
 def is_secure_request(request: Request) -> bool:
@@ -108,9 +103,6 @@ def get_current_user(
         db.commit()
 
     role = role_code_of(db, user.id)
-    # 兼容旧会话：把 /api/photo 作用域的 Cookie 迁移到 /api，覆盖照片库缩略图
-    if request.cookies.get(COOKIE_NAME):
-        set_auth_cookie(request, response, token)
     if seconds_remaining(payload) <= settings.jwt_refresh_threshold_minutes * 60:
         new_token, _, expires = create_token(
             user_id=user.id,
@@ -119,7 +111,6 @@ def get_current_user(
             token_version=user.token_version,
             jti=jti,
         )
-        response.headers["token"] = new_token
         set_auth_cookie(request, response, new_token)
         session.expires_at = expires
         db.commit()

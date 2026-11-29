@@ -1,5 +1,4 @@
 import { authApi } from '@/api/api'
-import { TOKEN_KEY } from '@/api/axios'
 import { encrypt } from '@/api/crypto'
 
 const USER_KEY = 'dr:user'
@@ -15,7 +14,6 @@ function readUser() {
 export default {
   namespaced: true,
   state: () => ({
-    token: localStorage.getItem(TOKEN_KEY) || '',
     userInfo: readUser(),
     menus: [],
     menusLoaded: false,
@@ -23,16 +21,11 @@ export default {
     settings: { uploadMaxMb: 200, trashKeepDays: 30, aiEnabled: false, mapRadiusKm: 5 },
   }),
   getters: {
-    isLoggedIn: (state) => Boolean(state.token),
+    isLoggedIn: (state) => Boolean(state.userInfo),
     isOwner: (state) =>
       state.userInfo?.roleCode === 'OWNER' || state.userInfo?.userType === '2',
   },
   mutations: {
-    setToken(state, token) {
-      state.token = token || ''
-      if (token) localStorage.setItem(TOKEN_KEY, token)
-      else localStorage.removeItem(TOKEN_KEY)
-    },
     setUserInfo(state, info) {
       state.userInfo = info || null
       if (info) localStorage.setItem(USER_KEY, JSON.stringify(info))
@@ -50,7 +43,6 @@ export default {
     async login({ commit }, { identifier, password, rememberMe }) {
       const encrypted = await encrypt(password)
       const data = await authApi.login({ identifier, password: encrypted, rememberMe })
-      commit('setToken', data.token)
       commit('setUserInfo', data.userInfo)
       return data
     },
@@ -64,7 +56,6 @@ export default {
         inviteCode: inviteCode || '',
       }
       const data = await authApi.register(payload)
-      commit('setToken', data.token)
       commit('setUserInfo', data.userInfo)
       return data
     },
@@ -91,13 +82,11 @@ export default {
       } catch {
         // 忽略退出失败，本地状态仍然清理
       }
-      commit('setToken', '')
       commit('setUserInfo', null)
       commit('setMenus', [])
       commit('setSettings', { uploadMaxMb: 200, trashKeepDays: 30, aiEnabled: false, mapRadiusKm: 5 })
     },
     clear({ commit }) {
-      commit('setToken', '')
       commit('setUserInfo', null)
       commit('setMenus', [])
       commit('setSettings', { uploadMaxMb: 200, trashKeepDays: 30, aiEnabled: false, mapRadiusKm: 5 })

@@ -40,7 +40,8 @@ class UserInfo(CamelModel):
 
 
 class LoginData(CamelModel):
-    token: str
+    """登录/注册结果：Token 只写 HttpOnly Cookie，响应体不再下发。"""
+
     user_info: UserInfo
 
 
