@@ -1,6 +1,7 @@
 from datetime import datetime
+from decimal import Decimal
 
-from sqlalchemy import JSON, BigInteger, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, BigInteger, DateTime, ForeignKey, Integer, Numeric, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -31,6 +32,12 @@ class Photo(CommonFields, Base):
         JSON().with_variant(JSONB(), "postgresql"), nullable=False, default=list
     )
     is_cover: Mapped[bool] = mapped_column(default=False, nullable=False)
+    # 地点来自 Immich EXIF：城市用于筛选/展示，经纬度留给地图打点（P2）
+    city: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    place: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    latitude: Mapped[Decimal | None] = mapped_column(Numeric(9, 6), nullable=True)
+    longitude: Mapped[Decimal | None] = mapped_column(Numeric(10, 6), nullable=True)
+    geo_state: Mapped[str] = mapped_column(String(16), nullable=False, default="none")
     width: Mapped[int | None] = mapped_column(Integer, nullable=True)
     height: Mapped[int | None] = mapped_column(Integer, nullable=True)
     duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)

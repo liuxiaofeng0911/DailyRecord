@@ -30,6 +30,7 @@
             type="button"
             class="icon-button"
             aria-label="折叠菜单"
+            title="折叠或展开侧边栏"
             @click="toggleCollapse"
           >
             ☰
@@ -49,7 +50,12 @@
           </a-tooltip>
           <ThemeSelect />
           <a-dropdown :menu="userMenu" trigger="click">
-            <button type="button" class="user-button" :aria-label="`${username} 的菜单`">
+            <button
+              type="button"
+              class="user-button"
+              :aria-label="`${username} 的菜单`"
+              title="账号菜单：账户设置、退出登录"
+            >
               <span class="avatar" role="img" :aria-label="`${username}头像`">
                 <img v-if="avatarUrl" :src="avatarUrl" alt="" />
                 <template v-else>{{ initial }}</template>
@@ -91,6 +97,7 @@
         :key="item.key"
         type="button"
         :class="{ active: selectedKeys.includes(item.key) }"
+        :title="`打开${item.label}`"
         @click="router.push(item.path)"
       >
         <AppIcon :name="item.icon" :size="18" />
@@ -120,7 +127,7 @@ const helpSections = [
     items: [
       '写正文、选心情、加标签，保存后成为这一天的一条记录。',
       '「上传」支持照片和视频，可多选，也能直接粘贴截图；「拍照」仅手机端显示。',
-      '「AI 注释」开启后，新上传的照片/视频会自动生成描述和关键词，并追加到当天正文；关闭后可用时间线的「AI 补注释」补做。',
+      '「AI 注释」开启后，新上传的照片/视频会自动生成描述和关键词，在照片下方折叠查看，不写入正文；关闭后可用时间线的「AI 补注释」补做。',
       '「从照片库导入」用于把 Immich 里已有（如手机自动备份）的当天照片直接加入记录，无需重复上传。',
       '「回收站」保存已删除的照片，可在保留期内恢复或彻底删除。',
     ],
@@ -129,9 +136,17 @@ const helpSections = [
     title: '时间线',
     items: [
       '按月回看每天的记录，点击整行进入当天编辑。',
-      '支持关键词、情绪、标签和日期范围筛选，预设按钮可快速切到本月/今年/近 30 天。',
+      '支持情绪、标签和日期范围筛选，预设按钮可快速切到本月/今年/近 30 天；按关键词查找请用「搜索」。',
       '「AI 补注释」按日期范围给缺注释的素材补生成描述。',
       '「修改历史」查看这条记录保存后的字段级修改留痕。',
+    ],
+  },
+  {
+    title: '搜索',
+    items: [
+      '按关键词搜索正文、照片 AI 描述与关键词，结果按天卡片展示，点开直达当天。',
+      '可叠加日期范围、心情与标签筛选；只选日期或心情也能浏览。',
+      '今天页照片注释里的关键词可直接点选，跳到搜索页查看同词记录。',
     ],
   },
   {
@@ -145,16 +160,13 @@ const helpSections = [
     title: '共享',
     items: [
       '组织内需要「我允许对方看」和「我想看对方」同时勾选，才会看到彼此的记录。',
-      '组织共享开关可被所有者随时暂停，暂停期间配置会保留。',
-      '所有者可以直接查看所选组织内全部成员的记录，照片可点开大图。',
+      '组织共享开关可能被暂停，暂停期间配置会保留。',
     ],
   },
   {
-    title: '账户与系统',
+    title: '账户',
     items: [
       '账户设置：修改密码、查看/撤销登录设备、调整标签图标、导出 JSON/Markdown。',
-      '系统设置（仅所有者）：注册模式、邀请码、上传大小上限、回收站保留天数与清理时间、AI 总开关。',
-      '用户/角色/组织/菜单/字典管理仅所有者可见。',
     ],
   },
 ]
@@ -179,6 +191,7 @@ const selectedKeys = computed(() => {
 const FALLBACK_MENUS = [
   { id: 'f1', name: '今天', path: '/Main/Today', icon: 'lucide:calendar-heart', children: [] },
   { id: 'f2', name: '时间线', path: '/Main/Timeline', icon: 'lucide:history', children: [] },
+  { id: 'f6', name: '搜索', path: '/Main/Search', icon: 'lucide:search', children: [] },
   { id: 'f3', name: '统计', path: '/Main/Stats', icon: 'lucide:chart-column', children: [] },
   { id: 'f5', name: '共享', path: '/Main/Share', icon: 'lucide:share-2', children: [] },
   {
@@ -221,7 +234,13 @@ function flattenMenus(nodes) {
 }
 
 // 移动端底部导航优先放业务页；账户设置收进右上角头像菜单
-const MOBILE_ORDER = ['/Main/Today', '/Main/Timeline', '/Main/Stats', '/Main/Share']
+const MOBILE_ORDER = [
+  '/Main/Today',
+  '/Main/Timeline',
+  '/Main/Search',
+  '/Main/Stats',
+  '/Main/Share',
+]
 const MOBILE_HIDDEN = new Set(['/System/Account'])
 
 const mobileTabs = computed(() => {
@@ -234,7 +253,7 @@ const mobileTabs = computed(() => {
   const rest = leaves.filter(
     (node) => !MOBILE_ORDER.includes(node.path) && !MOBILE_HIDDEN.has(node.path),
   )
-  return [...ordered, ...rest].slice(0, 4).map((node) => ({
+  return [...ordered, ...rest].slice(0, 5).map((node) => ({
     key: node.path,
     label: node.name,
     path: node.path,
@@ -312,11 +331,20 @@ onBeforeUnmount(() => {
 
 <style scoped lang="less">
 .app-layout {
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
   background: var(--app-bg-body);
 }
 
+.app-layout :deep(.ant-layout) {
+  min-height: 0;
+}
+
 .app-sider {
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
   border-right: 1px solid var(--app-border);
   background: var(--app-bg-container);
 }
@@ -351,6 +379,7 @@ onBeforeUnmount(() => {
 .app-header {
   height: 56px;
   line-height: 1;
+  flex: none;
   padding: 0 16px;
   padding-left: max(16px, env(safe-area-inset-left));
   padding-right: max(16px, env(safe-area-inset-right));
@@ -359,6 +388,7 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   background: var(--app-bg-container);
   border-bottom: 1px solid var(--app-border);
+  z-index: 15;
 }
 
 .header-left,
@@ -446,13 +476,15 @@ onBeforeUnmount(() => {
 }
 
 .app-content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   background: var(--app-bg-body);
-  min-height: calc(100vh - 56px);
 }
 
 @media (max-width: 768px) {
   .app-content {
-    min-height: calc(100dvh - 56px);
+    overflow-y: auto;
   }
 }
 

@@ -7,7 +7,7 @@
       </div>
       <div class="head-actions">
         <RefreshButton :last-updated="lastUpdated" :loading="refreshing" @refresh="run(false)" />
-        <a-tooltip title="按日期范围给照片和视频补生成描述与关键词，结果追加到当天正文">
+        <a-tooltip title="按日期范围给照片和视频补生成描述与关键词，结果写入照片注释，不修改正文">
           <a-button @click="openBackfill">AI 补注释</a-button>
         </a-tooltip>
         <a-tooltip title="跳到今天页，继续记录今天">
@@ -18,13 +18,6 @@
 
     <section class="surface filter-card">
       <div class="filter-row">
-        <a-input-search
-          v-model:value="filters.keyword"
-          placeholder="搜索记录文字"
-          allow-clear
-          style="max-width: 240px"
-          @search="applyFilters"
-        />
         <a-select
           v-model:value="filters.mood"
           :options="moodOptions"
@@ -40,11 +33,20 @@
           @press-enter="applyFilters"
         />
         <a-range-picker v-model:value="filters.range" format="YYYY-MM-DD" />
-        <a-button type="primary" @click="applyFilters">筛选</a-button>
-        <a-button @click="resetFilters">重置</a-button>
+        <a-button type="primary" title="按心情、标签与日期范围筛选" @click="applyFilters">
+          筛选
+        </a-button>
+        <a-button title="清空全部筛选条件" @click="resetFilters">重置</a-button>
+        <span class="muted filter-hint">按关键词查找请用左侧「搜索」</span>
       </div>
       <div class="preset-row">
-        <a-button v-for="preset in presets" :key="preset.label" size="small" @click="applyPreset(preset)">
+        <a-button
+          v-for="preset in presets"
+          :key="preset.label"
+          size="small"
+          :title="`快速查看${preset.label}的记录`"
+          @click="applyPreset(preset)"
+        >
           {{ preset.label }}
         </a-button>
       </div>
@@ -89,6 +91,12 @@
                   </span>
                   {{ tag.name }}
                 </a-tag>
+                <a-tag v-for="city in citiesOf(item)" :key="city" color="green">
+                  <span class="meta-icon">
+                    <AppIcon name="lucide:map-pin" :size="12" />
+                  </span>
+                  {{ city }}
+                </a-tag>
                 <span class="muted">{{ item.photos.length }} 个素材</span>
                 <a-button
                   size="small"
@@ -127,7 +135,7 @@
       @cancel="stopAiPolling"
     >
       <p class="muted ai-tip">
-        按日期范围给照片和视频补生成配文与关键词，结果会追加到当天记录正文末尾。
+        按日期范围给照片和视频补生成配文与关键词，结果写入照片注释，在当天页面折叠查看，不修改正文。
       </p>
       <div class="ai-form">
         <a-range-picker
@@ -142,6 +150,7 @@
           block
           :loading="aiRunning"
           :disabled="!aiRange?.length"
+          title="按所选日期范围开始为照片补注释"
           @click="startBackfill"
         >
           {{ aiRunning ? '处理中…' : '开始补注释' }}
@@ -189,7 +198,6 @@ const historyOpen = ref(false)
 const historyDate = ref('')
 
 const filters = reactive({
-  keyword: route.query.keyword || '',
   mood: route.query.mood || undefined,
   tag: route.query.tag || '',
   range: route.query.month ? monthRange(route.query.month) : null,
@@ -309,6 +317,14 @@ function weekday(value) {
   return ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][dayjs(value).day()]
 }
 
+function citiesOf(item) {
+  const cities = new Set()
+  item.photos.forEach((photo) => {
+    if (photo.city) cities.add(photo.city)
+  })
+  return [...cities].slice(0, 3)
+}
+
 function coverOf(item) {
   const cover = item.photos.find((photo) => photo.isCover) || item.photos[0]
   return cover ? `${photoApi.thumbnail(cover.id)}?v=${cover.version || 0}` : ''
@@ -319,9 +335,6 @@ function buildWheres() {
   if (filters.range?.length === 2) {
     wheres.push({ column: 'entry_date', condition: 'ge', v1: filters.range[0].format('YYYY-MM-DD') })
     wheres.push({ column: 'entry_date', condition: 'le', v1: filters.range[1].format('YYYY-MM-DD') })
-  }
-  if (filters.keyword.trim()) {
-    wheres.push({ column: 'note', condition: 'andLike', v1: filters.keyword.trim() })
   }
   if (filters.mood) wheres.push({ column: 'mood', condition: 'eq', v1: filters.mood })
   if (filters.tag.trim()) {
@@ -352,7 +365,6 @@ function syncQuery() {
   router.replace({
     path: route.path,
     query: {
-      keyword: filters.keyword || undefined,
       mood: filters.mood || undefined,
       tag: filters.tag || undefined,
       month: monthFilter.value || undefined,
@@ -369,7 +381,6 @@ function applyFilters() {
 }
 
 function resetFilters() {
-  filters.keyword = ''
   filters.mood = undefined
   filters.tag = ''
   filters.range = null
@@ -409,8 +420,7 @@ watch(
       run(false)
       return
     }
-    if ((query.keyword || '') !== filters.keyword || (query.mood || '') !== (filters.mood || '')) {
-      filters.keyword = query.keyword || ''
+    if ((query.mood || '') !== (filters.mood || '') || (query.tag || '') !== filters.tag) {
       filters.mood = query.mood || undefined
       filters.tag = query.tag || ''
       pageNumber.value = Number(query.page) || 1
@@ -475,6 +485,10 @@ onBeforeUnmount(stopAiPolling)
   gap: 10px;
   flex-wrap: wrap;
   align-items: center;
+}
+
+.filter-hint {
+  font-size: 12px;
 }
 
 .preset-row {

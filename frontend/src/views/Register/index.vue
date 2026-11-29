@@ -70,6 +70,7 @@
             block
             :loading="loading"
             :disabled="!registration.canRegister || cooldown > 0"
+            title="创建账号并自动登录"
             @click="submit"
           >
             注册并登录

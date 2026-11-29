@@ -5,7 +5,7 @@
         <h2 class="page-title">字典管理</h2>
         <p class="page-subtitle">维护情绪、媒体类型、注册模式等基础码值。</p>
       </div>
-      <a-button type="primary" @click="openCreate">新增字典项</a-button>
+      <a-button type="primary" title="新增一个字典码值" @click="openCreate">新增字典项</a-button>
     </div>
 
     <section class="surface">
@@ -18,7 +18,7 @@
           style="width: 200px"
           @change="load"
         />
-        <a-button @click="load">刷新</a-button>
+        <a-button title="重新加载当前字典类型的码值" @click="load">刷新</a-button>
       </div>
 
       <a-table
@@ -31,7 +31,14 @@
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'action'">
-            <a-button type="link" size="small" @click="openEdit(record)">编辑</a-button>
+            <a-button
+              type="link"
+              size="small"
+              title="修改该字典项的码值与显示名"
+              @click="openEdit(record)"
+            >
+              编辑
+            </a-button>
           </template>
         </template>
       </a-table>
@@ -41,6 +48,8 @@
       v-model:open="editorOpen"
       :title="editor.id ? '编辑字典项' : '新增字典项'"
       :confirm-loading="saving"
+      :ok-button-props="{ title: '保存字典项并关闭' }"
+      :cancel-button-props="{ title: '取消并关闭弹窗' }"
       @ok="save"
     >
       <a-form layout="vertical">

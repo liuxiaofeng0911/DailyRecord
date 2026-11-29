@@ -16,15 +16,12 @@ from ..models import DailyEntry, Photo
 from . import credential_service, storage
 from .immich import ImmichError
 from .ollama import OllamaError, analyze_image, merge_video_clip
-from .timeutil import now_shanghai
 
 logger = logging.getLogger(__name__)
 
 MAX_ATTEMPTS = 3
 # 送模型的边长上限：768 在 780M 核显上约 6 秒/张，再大收益很小、耗时翻倍
 MAX_IMAGE_EDGE = 768
-# 与前端记录正文长度限制保持一致
-NOTE_LIMIT = 5000
 DURATION_RE = re.compile(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)")
 
 _queue: asyncio.Queue[int] | None = None
@@ -141,33 +138,6 @@ async def _video_frames(db: Session, photo: Photo) -> list[bytes]:
             path.unlink(missing_ok=True)
 
 
-def _note_line(photo: Photo, caption: str, keywords: list[str]) -> str:
-    label = "视频" if photo.media_type == "VIDEO" else "照片"
-    suffix = f"（关键词：{'、'.join(keywords)}）" if keywords else ""
-    return f"【{label}】{caption}{suffix}"
-
-
-def append_note_line(db: Session, photo: Photo, caption: str, keywords: list[str]) -> None:
-    """把注释追加到当天记录正文末尾；同一行已存在则不重复追加。"""
-    if not photo.entry_id or not caption:
-        return
-    entry = db.get(DailyEntry, photo.entry_id)
-    if entry is None:
-        return
-    line = _note_line(photo, caption, keywords)
-    note = (entry.note or "").rstrip()
-    if line in note:
-        return
-    merged = f"{note}\n{line}" if note else line
-    if len(merged) > NOTE_LIMIT:
-        logger.info("记录正文已达 %s 字上限，跳过追加注释", NOTE_LIMIT)
-        return
-    entry.note = merged
-    entry.version = int(entry.version or 0) + 1
-    entry.update_user = photo.insert_user or entry.update_user
-    entry.update_time = now_shanghai()
-
-
 def _note_hint(db: Session, photo: Photo) -> str:
     if not photo.entry_id:
         return ""
@@ -210,7 +180,6 @@ async def caption_photo(db: Session, photo: Photo) -> str:
                 await client.update_description(photo.immich_asset_id, photo.caption)
             except ImmichError:
                 pass
-    append_note_line(db, photo, photo.caption, keywords)
     return photo.caption
 
 

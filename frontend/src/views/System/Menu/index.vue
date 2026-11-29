@@ -5,7 +5,7 @@
         <h2 class="page-title">菜单管理</h2>
         <p class="page-subtitle">维护侧边栏菜单与分组，菜单路径需对应已有页面。</p>
       </div>
-      <a-button type="primary" @click="openCreate()">新增菜单</a-button>
+      <a-button type="primary" title="新建一个侧边栏菜单或分组" @click="openCreate()">新增菜单</a-button>
     </div>
 
     <section class="surface">
@@ -36,9 +36,31 @@
           </template>
           <template v-else-if="column.key === 'action'">
             <a-space>
-              <a-button type="link" size="small" @click="openCreate(record)">新增子菜单</a-button>
-              <a-button type="link" size="small" @click="openEdit(record)">编辑</a-button>
-              <a-button type="link" size="small" danger @click="remove(record)">删除</a-button>
+              <a-button
+                type="link"
+                size="small"
+                title="在该菜单下新增子菜单"
+                @click="openCreate(record)"
+              >
+                新增子菜单
+              </a-button>
+              <a-button
+                type="link"
+                size="small"
+                title="修改该菜单的名称、路径与图标"
+                @click="openEdit(record)"
+              >
+                编辑
+              </a-button>
+              <a-button
+                type="link"
+                size="small"
+                danger
+                title="删除该菜单并清理角色授权"
+                @click="remove(record)"
+              >
+                删除
+              </a-button>
             </a-space>
           </template>
         </template>
@@ -49,6 +71,8 @@
       v-model:open="editorOpen"
       :title="editor.id ? '编辑菜单' : '新增菜单'"
       :confirm-loading="saving"
+      :ok-button-props="{ title: '保存菜单并关闭' }"
+      :cancel-button-props="{ title: '取消并关闭弹窗' }"
       @ok="save"
     >
       <a-form layout="vertical">
@@ -215,6 +239,8 @@ function remove(record) {
     content: '删除后相关角色将不再看到该菜单，此操作不可恢复。',
     okText: '删除',
     okType: 'danger',
+    okButtonProps: { title: '确认删除该菜单' },
+    cancelButtonProps: { title: '取消并关闭弹窗' },
     onOk: async () => {
       await systemApi.menuDelete(record.id)
       message.success('菜单已删除')

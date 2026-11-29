@@ -15,7 +15,7 @@
         <strong>账户信息</strong>
         <span class="chip">{{ roleLabel }}</span>
       </div>
-      <a-descriptions :column="2" bordered size="small">
+      <a-descriptions :column="mobile ? 1 : 2" bordered size="small">
         <a-descriptions-item label="登录账号">{{ user.userid }}</a-descriptions-item>
         <a-descriptions-item label="显示名">{{ user.username }}</a-descriptions-item>
         <a-descriptions-item label="邮箱">{{ user.email }}</a-descriptions-item>
@@ -74,6 +74,7 @@
                 size="small"
                 danger
                 type="link"
+                title="撤销该设备的登录状态"
                 @click="revokeSession(record)"
               >
                 撤销
@@ -133,8 +134,20 @@
         <p class="muted export-hint">导出全部记录为 JSON 或 Markdown，便于备份与迁移。</p>
       </div>
       <a-space>
-        <a-button :loading="exporting === 'json'" @click="doExport('json')">导出 JSON</a-button>
-        <a-button :loading="exporting === 'markdown'" @click="doExport('markdown')">导出 Markdown</a-button>
+        <a-button
+          :loading="exporting === 'json'"
+          title="导出全部记录为 JSON 备份文件"
+          @click="doExport('json')"
+        >
+          导出 JSON
+        </a-button>
+        <a-button
+          :loading="exporting === 'markdown'"
+          title="导出全部记录为 Markdown 文档"
+          @click="doExport('markdown')"
+        >
+          导出 Markdown
+        </a-button>
       </a-space>
     </section>
 
@@ -157,6 +170,7 @@ import { downloadText } from '@/utils'
 
 const store = useStore()
 const appVersion = __APP_VERSION__
+const mobile = computed(() => store.state.app.mobile)
 const pwdOpen = ref(false)
 const trashOpen = ref(false)
 const sessions = ref([])
@@ -317,6 +331,8 @@ function revokeAll() {
     content: '当前设备也会退出，需要重新登录。',
     okText: '确认退出',
     okType: 'danger',
+    okButtonProps: { title: '确认退出全部设备' },
+    cancelButtonProps: { title: '取消并关闭弹窗' },
     onOk: async () => {
       await authApi.revokeAll()
       await store.dispatch('auth/clear')
@@ -409,5 +425,19 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+}
+
+@media (max-width: 768px) {
+  .tag-icon-row {
+    flex-wrap: wrap;
+  }
+
+  .tag-icon-row :deep(.ant-select) {
+    width: 100% !important;
+  }
+
+  .photo-head {
+    flex-wrap: wrap;
+  }
 }
 </style>

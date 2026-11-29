@@ -80,6 +80,7 @@
                   type="button"
                   class="tag-chip"
                   :class="{ active: tags.includes(tag.name) }"
+                  :title="`快速切换标签「${tag.name}」`"
                   @click="toggleTag(tag.name)"
                 >
                   <AppIcon :name="resolveTagIcon(tag.name)" :size="13" />
@@ -144,6 +145,45 @@
             @remove="removePhoto"
           />
           <a-empty v-else description="还没有照片，先记录一下今天吧" />
+
+          <div v-if="captionPhotos.length" class="ai-notes">
+            <button
+              type="button"
+              class="ai-notes-head"
+              :title="aiNotesOpen ? '收起 AI 照片注释' : '展开 AI 照片注释'"
+              @click="aiNotesOpen = !aiNotesOpen"
+            >
+              <strong>AI 照片注释</strong>
+              <span class="muted">{{ captionPhotos.length }} 条</span>
+              <span class="ai-notes-toggle">{{ aiNotesOpen ? '收起' : '展开' }}</span>
+            </button>
+            <div v-if="aiNotesOpen" class="ai-notes-list">
+              <div v-for="photo in captionPhotos" :key="photo.id" class="ai-note-row">
+                <span class="ai-note-label">
+                  {{ photo.mediaType === 'VIDEO' ? '视频' : '照片' }}
+                </span>
+                <div class="ai-note-body">
+                  <p v-if="photo.place || photo.city" class="ai-note-place">
+                    <AppIcon name="lucide:map-pin" :size="12" />
+                    {{ photo.place || photo.city }}
+                  </p>
+                  <p class="ai-note-text">{{ photo.caption || '（无描述）' }}</p>
+                  <div v-if="photo.aiKeywords?.length" class="ai-note-tags">
+                    <button
+                      v-for="keyword in photo.aiKeywords"
+                      :key="keyword"
+                      type="button"
+                      class="ai-keyword"
+                      :title="`搜索包含「${keyword}」的记录`"
+                      @click.stop="openKeyword(keyword)"
+                    >
+                      #{{ keyword }}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
 
           <input
             ref="fileInput"
@@ -210,6 +250,7 @@
             type="primary"
             :disabled="!selectedAssets.length"
             :loading="immichImporting"
+            :title="`把已选的 ${selectedAssets.length} 张照片加入当天记录`"
             @click="importSelected"
           >
             导入所选
@@ -281,8 +322,12 @@ const trashKeepDays = computed(() => store.state.auth.settings?.trashKeepDays ||
 const aiCaption = computed(() => store.state.auth.userInfo?.aiCaptionEnabled !== false)
 const aiCaptionHint = computed(() =>
   aiCaption.value
-    ? '开启后，上传的照片和视频会自动生成一句描述与关键词，并追加到当天正文；由本地 AI 模型处理，可能较慢'
+    ? '开启后，上传的照片和视频会自动生成一句描述与关键词，在照片下方折叠展示，不写入正文；由本地 AI 模型处理，可能较慢'
     : '已关闭：上传后不会自动生成描述，可稍后在时间线里补注释',
+)
+const aiNotesOpen = ref(!store.state.app.mobile)
+const captionPhotos = computed(() =>
+  photos.value.filter((photo) => photo.caption || photo.aiKeywords?.length),
 )
 const immichHint = '把照片库（Immich）里当天已有的照片直接加入记录，适合手机已自动备份的照片；普通上传请用左侧「上传」'
 const aiSaving = ref(false)
@@ -335,6 +380,10 @@ function toggleTag(name) {
     : [...tags.value, name]
 }
 
+function openKeyword(keyword) {
+  router.push({ path: '/Main/Search', query: { keyword } })
+}
+
 async function loadTagData() {
   try {
     const [list, suggest] = await Promise.all([tagApi.list(), tagApi.suggest()])
@@ -346,7 +395,6 @@ async function loadTagData() {
 }
 
 watch([note, mood, tags], () => {
-  if (externalSync) return
   saveDraft()
   dirty.value = true
 })
@@ -540,9 +588,8 @@ function mergePhotos(list) {
   photos.value = [...map.values()]
 }
 
-/* AI 配文由后端异步生成，轮询把结果合并回网格，避免整页刷新 */
+/* AI 配文由后端异步生成，轮询把结果合并回网格与折叠注释区，避免整页刷新 */
 let aiTimer = null
-let externalSync = false
 
 function mergeAiResult(list) {
   const map = new Map((list || []).map((photo) => [photo.id, photo]))
@@ -562,51 +609,19 @@ function mergeAiResult(list) {
   return changed
 }
 
-/* AI 会给当天正文追加注释，这里同步服务器版本，避免保存时撞乐观锁 */
-async function syncEntryAfterAi() {
-  try {
-    const data = await entryApi.get(date.value)
-    if (!data) return
-    if (!entry.value) {
-      entry.value = data
-      return
-    }
-    const serverNote = data.note || ''
-    const localNote = note.value || ''
-    externalSync = true
-    try {
-      if (serverNote !== localNote && serverNote.startsWith(localNote)) note.value = serverNote
-      if (!dirty.value) {
-        mood.value = data.mood ?? mood.value
-        tags.value = (data.tags || []).map((tag) => tag.name)
-      }
-    } finally {
-      externalSync = false
-    }
-    entry.value = { ...entry.value, version: data.version }
-  } catch {
-    externalSync = false
-  }
-}
-
 function startAiPolling() {
   if (aiTimer) return
   let rounds = 0
   aiTimer = setInterval(async () => {
     rounds += 1
-    let changed = false
     try {
-      changed = mergeAiResult(
-        await photoApi.list({ start: date.value, end: date.value, pageSize: 200 }),
-      )
+      mergeAiResult(await photoApi.list({ start: date.value, end: date.value, pageSize: 200 }))
     } catch {
       // 轮询失败静默处理，等待下一轮
     }
-    if (changed) await syncEntryAfterAi()
     if (rounds >= 12 || !photos.value.some((photo) => photo.aiState === 'pending')) {
       clearInterval(aiTimer)
       aiTimer = null
-      if (changed) await syncEntryAfterAi()
     }
   }, 8000)
 }
@@ -651,6 +666,8 @@ function removePhoto(photo) {
     okText: '删除',
     okType: 'danger',
     cancelText: '取消',
+    okButtonProps: { title: '确认删除这张照片' },
+    cancelButtonProps: { title: '取消并关闭弹窗' },
     onOk: async () => {
       await photoApi.remove(photo.id)
       photos.value = photos.value.filter((item) => item.id !== photo.id)
@@ -669,6 +686,8 @@ function removeEntry() {
     content: '文字、标签与封面会删除，照片引用会保留。',
     okText: '删除',
     okType: 'danger',
+    okButtonProps: { title: '确认删除当天记录' },
+    cancelButtonProps: { title: '取消并关闭弹窗' },
     onOk: async () => {
       await entryApi.remove(date.value)
       message.success('记录已删除')
@@ -931,6 +950,101 @@ onBeforeUnmount(() => {
 
 .photo-grid-block {
   margin-top: 16px;
+}
+
+.ai-notes {
+  margin-top: 14px;
+  border-top: 1px dashed var(--app-border);
+  padding-top: 10px;
+}
+
+.ai-notes-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 0;
+  border: none;
+  background: transparent;
+  color: var(--app-text-1);
+  font-size: 13px;
+  cursor: pointer;
+  text-align: left;
+
+  .ai-notes-toggle {
+    margin-left: auto;
+    color: var(--app-primary);
+    font-size: 12px;
+  }
+}
+
+.ai-notes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  max-height: 46vh;
+  overflow: auto;
+}
+
+.ai-note-row {
+  display: flex;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--app-bg-elevated);
+}
+
+.ai-note-label {
+  flex: none;
+  align-self: flex-start;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--app-primary-weak);
+  color: var(--app-primary);
+  font-size: 11px;
+  line-height: 18px;
+}
+
+.ai-note-body {
+  min-width: 0;
+}
+
+.ai-note-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--app-text-1);
+  word-break: break-word;
+}
+
+.ai-note-place {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 4px;
+  font-size: 11px;
+  color: var(--app-text-3);
+}
+
+.ai-note-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.ai-keyword {
+  font-size: 11px;
+  color: var(--app-text-3);
+  border: none;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--app-primary);
+  }
 }
 
 .trash-count {

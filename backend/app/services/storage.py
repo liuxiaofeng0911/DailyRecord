@@ -217,6 +217,11 @@ async def store(
                 "immich_asset_id": asset["id"],
                 "local_path": None,
                 "taken_at": asset.get("taken_at") or taken_at,
+                "city": asset.get("city"),
+                "place": asset.get("place"),
+                "latitude": asset.get("latitude"),
+                "longitude": asset.get("longitude"),
+                "geo_state": asset.get("geo_state") or "none",
             }
         except ImmichError as exc:
             logger.warning("Immich 上传失败，退化为本地存储: %s", exc)
@@ -229,6 +234,11 @@ async def store(
         "immich_asset_id": None,
         "local_path": str(target),
         "taken_at": taken_at,
+        "city": None,
+        "place": None,
+        "latitude": None,
+        "longitude": None,
+        "geo_state": "none",
     }
 
 
