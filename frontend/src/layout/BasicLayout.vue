@@ -136,7 +136,7 @@ const helpSections = [
     title: '时间线',
     items: [
       '按月回看每天的记录，点击整行进入当天编辑。',
-      '支持关键词、情绪、标签和日期范围筛选，预设按钮可快速切到本月/今年/近 30 天。',
+      '支持情绪、标签和日期范围筛选，预设按钮可快速切到本月/今年/近 30 天；按关键词查找请用「搜索」。',
       '「AI 补注释」按日期范围给缺注释的素材补生成描述。',
       '「修改历史」查看这条记录保存后的字段级修改留痕。',
     ],
@@ -160,16 +160,13 @@ const helpSections = [
     title: '共享',
     items: [
       '组织内需要「我允许对方看」和「我想看对方」同时勾选，才会看到彼此的记录。',
-      '组织共享开关可被所有者随时暂停，暂停期间配置会保留。',
-      '所有者可以直接查看所选组织内全部成员的记录，照片可点开大图。',
+      '组织共享开关可能被暂停，暂停期间配置会保留。',
     ],
   },
   {
-    title: '账户与系统',
+    title: '账户',
     items: [
       '账户设置：修改密码、查看/撤销登录设备、调整标签图标、导出 JSON/Markdown。',
-      '系统设置（仅所有者）：注册模式、邀请码、上传大小上限、回收站保留天数与清理时间、AI 总开关。',
-      '用户/角色/组织/菜单/字典管理仅所有者可见。',
     ],
   },
 ]
@@ -334,11 +331,20 @@ onBeforeUnmount(() => {
 
 <style scoped lang="less">
 .app-layout {
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
   background: var(--app-bg-body);
 }
 
+.app-layout :deep(.ant-layout) {
+  min-height: 0;
+}
+
 .app-sider {
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
   border-right: 1px solid var(--app-border);
   background: var(--app-bg-container);
 }
@@ -373,6 +379,7 @@ onBeforeUnmount(() => {
 .app-header {
   height: 56px;
   line-height: 1;
+  flex: none;
   padding: 0 16px;
   padding-left: max(16px, env(safe-area-inset-left));
   padding-right: max(16px, env(safe-area-inset-right));
@@ -381,6 +388,7 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   background: var(--app-bg-container);
   border-bottom: 1px solid var(--app-border);
+  z-index: 15;
 }
 
 .header-left,
@@ -468,13 +476,15 @@ onBeforeUnmount(() => {
 }
 
 .app-content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   background: var(--app-bg-body);
-  min-height: calc(100vh - 56px);
 }
 
 @media (max-width: 768px) {
   .app-content {
-    min-height: calc(100dvh - 56px);
+    overflow-y: auto;
   }
 }
 

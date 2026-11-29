@@ -18,13 +18,6 @@
 
     <section class="surface filter-card">
       <div class="filter-row">
-        <a-input-search
-          v-model:value="filters.keyword"
-          placeholder="搜索记录文字"
-          allow-clear
-          style="max-width: 240px"
-          @search="applyFilters"
-        />
         <a-select
           v-model:value="filters.mood"
           :options="moodOptions"
@@ -40,10 +33,11 @@
           @press-enter="applyFilters"
         />
         <a-range-picker v-model:value="filters.range" format="YYYY-MM-DD" />
-        <a-button type="primary" title="按关键词、心情、标签与日期范围筛选" @click="applyFilters">
+        <a-button type="primary" title="按心情、标签与日期范围筛选" @click="applyFilters">
           筛选
         </a-button>
         <a-button title="清空全部筛选条件" @click="resetFilters">重置</a-button>
+        <span class="muted filter-hint">按关键词查找请用左侧「搜索」</span>
       </div>
       <div class="preset-row">
         <a-button
@@ -204,7 +198,6 @@ const historyOpen = ref(false)
 const historyDate = ref('')
 
 const filters = reactive({
-  keyword: route.query.keyword || '',
   mood: route.query.mood || undefined,
   tag: route.query.tag || '',
   range: route.query.month ? monthRange(route.query.month) : null,
@@ -343,9 +336,6 @@ function buildWheres() {
     wheres.push({ column: 'entry_date', condition: 'ge', v1: filters.range[0].format('YYYY-MM-DD') })
     wheres.push({ column: 'entry_date', condition: 'le', v1: filters.range[1].format('YYYY-MM-DD') })
   }
-  if (filters.keyword.trim()) {
-    wheres.push({ column: 'note', condition: 'andLike', v1: filters.keyword.trim() })
-  }
   if (filters.mood) wheres.push({ column: 'mood', condition: 'eq', v1: filters.mood })
   if (filters.tag.trim()) {
     wheres.push({ column: 'tag', condition: 'eq', v1: filters.tag.trim() })
@@ -375,7 +365,6 @@ function syncQuery() {
   router.replace({
     path: route.path,
     query: {
-      keyword: filters.keyword || undefined,
       mood: filters.mood || undefined,
       tag: filters.tag || undefined,
       month: monthFilter.value || undefined,
@@ -392,7 +381,6 @@ function applyFilters() {
 }
 
 function resetFilters() {
-  filters.keyword = ''
   filters.mood = undefined
   filters.tag = ''
   filters.range = null
@@ -432,8 +420,7 @@ watch(
       run(false)
       return
     }
-    if ((query.keyword || '') !== filters.keyword || (query.mood || '') !== (filters.mood || '')) {
-      filters.keyword = query.keyword || ''
+    if ((query.mood || '') !== (filters.mood || '') || (query.tag || '') !== filters.tag) {
       filters.mood = query.mood || undefined
       filters.tag = query.tag || ''
       pageNumber.value = Number(query.page) || 1
@@ -498,6 +485,10 @@ onBeforeUnmount(stopAiPolling)
   gap: 10px;
   flex-wrap: wrap;
   align-items: center;
+}
+
+.filter-hint {
+  font-size: 12px;
 }
 
 .preset-row {
