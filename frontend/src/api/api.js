@@ -68,6 +68,10 @@ export const mapApi = {
   nearby: (payload) => Post('/map/nearby', payload),
 }
 
+export const eventApi = {
+  list: (payload) => Post('/event/list', payload),
+}
+
 export const tagApi = {
   list: () => Post('/tag/list'),
   suggest: () => Post('/tag/suggest'),

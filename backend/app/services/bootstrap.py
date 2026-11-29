@@ -117,6 +117,15 @@ MENU_SEEDS = [
         "member": True,
     },
     {
+        "key": "events",
+        "name": "事件",
+        "icon": "lucide:sparkles",
+        "path": "/Main/Events",
+        "sort": 6,
+        "parent": None,
+        "member": True,
+    },
+    {
         "key": "system",
         "name": "系统管理",
         "icon": "lucide:settings",

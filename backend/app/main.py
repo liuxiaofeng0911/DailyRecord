@@ -112,6 +112,7 @@ async def unhandled_error_handler(_request: Request, exc: Exception):
 from .routers import (  # noqa: E402
     auth,
     entry,
+    event,
     export,
     immich,
     map,
@@ -132,6 +133,7 @@ app.include_router(stats.router)
 app.include_router(immich.router)
 app.include_router(person.router)
 app.include_router(map.router)
+app.include_router(event.router)
 app.include_router(export.router)
 app.include_router(search.router)
 app.include_router(system.router)

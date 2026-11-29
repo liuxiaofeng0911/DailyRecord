@@ -52,6 +52,12 @@ const routes = [
         meta: { title: '地图' },
       },
       {
+        path: 'Events',
+        name: 'Events',
+        component: () => import('@/views/Main/Events/index.vue'),
+        meta: { title: '事件' },
+      },
+      {
         path: 'Stats',
         name: 'Stats',
         component: () => import('@/views/Main/Stats/index.vue'),

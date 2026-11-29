@@ -158,6 +158,14 @@ const helpSections = [
     ],
   },
   {
+    title: '事件',
+    items: [
+      '把相邻几天、同一地点或相近地点的记录聚成一段事件，点击日期可直达当天。',
+      'AI 总开关开启时由模型归纳事件名与一句话说明；关闭时按地点与天数生成规则标题。',
+      '「重新归纳」会清掉当前范围的事件名缓存重新生成；聚类只读本人的记录。',
+    ],
+  },
+  {
     title: '搜索',
     items: [
       '按关键词搜索正文、照片 AI 描述与关键词，结果按天卡片展示，点开直达当天。',
@@ -210,6 +218,7 @@ const FALLBACK_MENUS = [
   { id: 'f7', name: '人物', path: '/Main/Person', icon: 'lucide:users-round', children: [] },
   { id: 'f6', name: '搜索', path: '/Main/Search', icon: 'lucide:search', children: [] },
   { id: 'f8', name: '地图', path: '/Main/Map', icon: 'lucide:map', children: [] },
+  { id: 'f9', name: '事件', path: '/Main/Events', icon: 'lucide:sparkles', children: [] },
   { id: 'f3', name: '统计', path: '/Main/Stats', icon: 'lucide:chart-column', children: [] },
   { id: 'f5', name: '共享', path: '/Main/Share', icon: 'lucide:share-2', children: [] },
   {
