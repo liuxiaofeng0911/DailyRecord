@@ -114,7 +114,7 @@ services:
       - immich_upload:/usr/src/app/upload
       - /etc/localtime:/etc/localtime:ro
     ports:
-      # 手机端 Immich App 要直连照片库：默认监听 IPv4 所有网卡；填 IMMICH_BIND_ADDR 可限定局域网 IP
+      # 手机端 Immich App 要直连照片库：默认监听 IPv4 所有网卡；填 IMMICH_BIND_ADDR 可限定本机局域网 IPv4
       - "${IMMICH_BIND_ADDR:-0.0.0.0}:${IMMICH_PORT:-2283}:2283"
     depends_on:
       immich-db:
@@ -188,7 +188,7 @@ services:
       API_UPSTREAM: api:${API_PORT:-8000}
     ports:
       # 显式写 IPv4 绑定：只监听 IPv4，避免同时暴露 IPv6 绕过 HTTPS 隧道。
-      # WEB_BIND_ADDR 填局域网 IP（如 192.168.1.10）可只允许内网访问；cloudflared 回源也用同一地址
+      # WEB_BIND_ADDR 填本机局域网 IPv4 可只允许内网访问；cloudflared 回源也用同一地址
       - "${WEB_BIND_ADDR:-0.0.0.0}:${WEB_PORT:-8080}:${WEB_PORT:-8080}"
     extra_hosts:
       - "host.docker.internal:host-gateway"

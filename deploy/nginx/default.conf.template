@@ -65,6 +65,17 @@ server {
         return 200 "ok\n";
     }
 
+    # PWA：service worker 与清单必须每次校验更新，不能被下面的 7 天静态缓存命中
+    location = /sw.js {
+        add_header Cache-Control "no-cache" always;
+        try_files $uri =404;
+    }
+
+    location = /manifest.webmanifest {
+        add_header Cache-Control "no-cache" always;
+        try_files $uri =404;
+    }
+
     location = /api/auth/login {
         limit_req zone=login burst=5 nodelay;
         proxy_pass http://${API_UPSTREAM}/auth/login;
