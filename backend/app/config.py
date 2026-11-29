@@ -54,6 +54,9 @@ class Settings(BaseSettings):
     ollama_vlm_model: str = "qwen3-vl:2b"
     # 文本模型：Today 页生成草稿使用，默认复用已拉取的视觉模型，避免再占一份显存
     ollama_text_model: str = "qwen3-vl:2b"
+    # 天级语义索引：Ollama 向量模型与维度需与 pgvector 列维度一致
+    ollama_embed_model: str = "bge-m3"
+    embed_dim: int = 1024
 
     max_upload_mb: int = 200
     cors_origins: str = "http://localhost:5173,http://localhost:8080"

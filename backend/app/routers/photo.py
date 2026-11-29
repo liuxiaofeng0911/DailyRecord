@@ -35,6 +35,7 @@ from ..services import (
     audit,
     backfill,
     credential_service,
+    embedding,
     photo_service,
     share_service,
     site_config,
@@ -253,12 +254,15 @@ async def import_batch(
         raise ApiError(codes.BAD_REQUEST, reason or "回填失败")
 
     db.flush()
+    entries: list[DailyEntry] = []
     summaries: list[BackfillDaySummary] = []
     for day in sorted(grouped):
-        backfill.attach_day(db, user.id, grouped[day], day, user.userid)
+        entry = backfill.attach_day(db, user.id, grouped[day], day, user.userid)
+        entries.append(entry)
         summaries.append(BackfillDaySummary(date=day, count=len(grouped[day])))
     db.commit()
     ai_caption.enqueue([photo.id for photo in created if photo.ai_state == "pending"])
+    embedding.enqueue([entry.id for entry in entries])
     return ok(
         BackfillResult(
             imported=len(created),
@@ -307,7 +311,7 @@ def assign_dates(
     }
     entity = db.get(ComUser, user.id)
     ai_ready = site_config.ai_enabled(db) and entity is not None and entity.ai_caption_enabled
-    backfill.attach_day(db, user.id, rows, payload.date, user.userid)
+    entry = backfill.attach_day(db, user.id, rows, payload.date, user.userid)
 
     queued: list[int] = []
     for photo in rows:
@@ -339,6 +343,7 @@ def assign_dates(
             queued.append(photo.id)
     db.commit()
     ai_caption.enqueue(queued)
+    embedding.enqueue([entry.id])
     return ok(
         {
             "assigned": len(rows),

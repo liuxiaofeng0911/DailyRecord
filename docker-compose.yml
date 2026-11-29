@@ -2,7 +2,8 @@ name: dailyrecord
 
 services:
   postgres:
-    image: postgres:16-alpine
+    # pgvector 官方镜像：语义检索需要 vector 扩展，其余用法与官方 postgres 一致
+    image: pgvector/pgvector:pg16
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-diary}
       POSTGRES_USER: ${POSTGRES_USER:-diary}

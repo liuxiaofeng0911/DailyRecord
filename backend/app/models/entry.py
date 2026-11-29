@@ -1,8 +1,20 @@
 from datetime import date
 
-from sqlalchemy import BigInteger, Column, Date, ForeignKey, String, Table, Text, UniqueConstraint
+from pgvector.sqlalchemy import Vector
+from sqlalchemy import (
+    BigInteger,
+    Column,
+    Date,
+    ForeignKey,
+    Integer,
+    String,
+    Table,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from ..config import settings
 from ..db import Base
 from .common import CommonFields
 
@@ -39,3 +51,22 @@ class Tag(CommonFields, Base):
     icon: Mapped[str | None] = mapped_column(String(32), nullable=True)
 
     entries: Mapped[list[DailyEntry]] = relationship(secondary=entry_tag, back_populates="tags")
+
+
+class EntryEmbedding(CommonFields, Base):
+    """天级语义向量：正文 + 当天照片注释 + 关键词，供语义检索与关键词混合排序。"""
+
+    __tablename__ = "entry_embedding"
+    __table_args__ = (
+        UniqueConstraint("user_id", "entry_date", name="uq_entry_embedding_user_date"),
+    )
+
+    user_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    entry_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("daily_entry.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    entry_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    embed_model: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    dim: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    content_hash: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    embedding: Mapped[list[float]] = mapped_column(Vector(settings.embed_dim), nullable=False)

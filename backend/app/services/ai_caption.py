@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from ..config import settings
 from ..db import SessionLocal
 from ..models import DailyEntry, Photo
-from . import credential_service, storage
+from . import credential_service, embedding, storage
 from .immich import ImmichError
 from .ollama import OllamaError, analyze_image, merge_video_clip
 
@@ -201,6 +201,9 @@ async def _process(photo_id: int) -> None:
             await caption_photo(db, photo)
             db.commit()
             logger.info("照片 %s 自动注释完成：%s", photo_id, photo.caption[:40])
+            if photo.entry_id:
+                # 注释会进入天级向量，补完注释后刷新当天语义索引
+                embedding.enqueue([photo.entry_id])
         except (OllamaError, ImmichError, FileNotFoundError) as exc:
             photo.ai_attempts = int(photo.ai_attempts or 0) + 1
             photo.ai_state = "failed"

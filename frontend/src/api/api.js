@@ -65,6 +65,8 @@ export const exportApi = {
 
 export const searchApi = {
   run: (payload) => Post('/search', payload),
+  embeddingStatus: () => Post('/search/embedding/status'),
+  embeddingRebuild: () => Post('/search/embedding/rebuild'),
 }
 
 export const systemApi = {

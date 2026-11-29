@@ -97,10 +97,15 @@ def ai_enabled(db: Session) -> bool:
 
 
 def public_settings(db: Session) -> dict:
+    # 语义检索需要 pgvector + AI 开关同时可用；本地 SQLite 调试时自动为 false
+    from ..db import vector_supported
+
+    ai = ai_enabled(db)
     return {
         "upload_max_mb": upload_max_mb(db),
         "trash_keep_days": trash_keep_days(db),
-        "ai_enabled": ai_enabled(db),
+        "ai_enabled": ai,
+        "semantic_enabled": bool(ai and vector_supported()),
     }
 
 

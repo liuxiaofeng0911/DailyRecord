@@ -25,7 +25,7 @@ from ..schemas.entry import (
     TagOut,
 )
 from ..schemas.stats import CalendarRequest
-from ..services import audit, site_config, stats_service
+from ..services import audit, embedding, site_config, stats_service
 from ..services.entry_service import (
     active_photos,
     attach_photos,
@@ -314,6 +314,7 @@ def save_entry(
             request=request,
         )
     db.commit()
+    embedding.enqueue([entry.id])
     return ok(_serialize(_load_by_id(db, user.id, entry.id), changed_fields))
 
 
@@ -368,6 +369,7 @@ def delete_entry(
     for photo in photos:
         photo.entry_id = None
         photo.is_cover = False
+    embedding.delete_for_entry(db, entry.id)
     db.delete(entry)
     db.commit()
     return ok(None)
