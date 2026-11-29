@@ -59,6 +59,10 @@ class Settings(BaseSettings):
     embed_dim: int = 1024
 
     max_upload_mb: int = 200
+    # 地图：瓦片由后端代理（同源，避免 CSP 与跨域问题），默认用 OSM 公共瓦片
+    map_tile_url: str = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+    map_tile_subdomains: str = "abc"
+    map_radius_km: int = 5
     cors_origins: str = "http://localhost:5173,http://localhost:8080"
 
     photo_purge_enabled: bool = True

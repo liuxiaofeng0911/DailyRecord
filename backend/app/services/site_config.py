@@ -18,11 +18,13 @@ AI_ENABLED = "DAILYRECORD_AI_ENABLED"
 UPLOAD_MAX_MB = "DAILYRECORD_UPLOAD_MAX_MB"
 TRASH_KEEP_DAYS = "DAILYRECORD_TRASH_KEEP_DAYS"
 PURGE_TIME = "DAILYRECORD_PURGE_TIME"
+MAP_RADIUS_KM = "DAILYRECORD_MAP_RADIUS_KM"
 # 仅用于老库首次升级：把“.env AI_ENABLED 生效”的旧行为迁移成前端可改的总开关
 AI_INIT_MARK = "DAILYRECORD_AI_INIT_APPLIED"
 
 UPLOAD_MAX_LIMIT = 2048
 TRASH_DAYS_LIMIT = 365
+MAP_RADIUS_LIMIT = 100
 TIME_RE = re.compile(r"^([01]?\d|2[0-3]):([0-5]\d)$")
 
 KEY_LABELS = {
@@ -30,6 +32,7 @@ KEY_LABELS = {
     UPLOAD_MAX_MB: "上传大小上限(MB)",
     TRASH_KEEP_DAYS: "回收站保留天数",
     PURGE_TIME: "回收站清理时间",
+    MAP_RADIUS_KM: "地图默认半径(km)",
 }
 
 
@@ -44,6 +47,7 @@ def _defaults() -> dict[str, str]:
         UPLOAD_MAX_MB: str(settings.max_upload_mb),
         TRASH_KEEP_DAYS: "30",
         PURGE_TIME: f"{settings.photo_purge_hour:02d}:{settings.photo_purge_minute:02d}",
+        MAP_RADIUS_KM: str(settings.map_radius_km),
     }
 
 
@@ -83,6 +87,10 @@ def trash_keep_days(db: Session) -> int:
     return _int_value(db, TRASH_KEEP_DAYS, 30, 1, TRASH_DAYS_LIMIT)
 
 
+def map_radius_km(db: Session) -> int:
+    return _int_value(db, MAP_RADIUS_KM, settings.map_radius_km, 1, MAP_RADIUS_LIMIT)
+
+
 def purge_hour_minute(db: Session) -> tuple[int, int]:
     raw = _raw(db, PURGE_TIME) or _defaults()[PURGE_TIME]
     match = TIME_RE.match(raw.strip())
@@ -106,6 +114,7 @@ def public_settings(db: Session) -> dict:
         "trash_keep_days": trash_keep_days(db),
         "ai_enabled": ai,
         "semantic_enabled": bool(ai and vector_supported()),
+        "map_radius_km": map_radius_km(db),
     }
 
 
@@ -135,4 +144,12 @@ def normalize(key: str, value: str) -> str:
         if match is None:
             raise ApiError(codes.BAD_REQUEST, "清理时间格式应为 HH:MM，例如 03:30")
         return f"{int(match.group(1)):02d}:{match.group(2)}"
+    if key == MAP_RADIUS_KM:
+        try:
+            number = int(text)
+        except (TypeError, ValueError):
+            raise ApiError(codes.BAD_REQUEST, "地图默认半径需为整数") from None
+        if not 1 <= number <= MAP_RADIUS_LIMIT:
+            raise ApiError(codes.BAD_REQUEST, f"地图默认半径需在 1-{MAP_RADIUS_LIMIT} 公里之间")
+        return str(number)
     return value

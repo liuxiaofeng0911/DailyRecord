@@ -150,6 +150,14 @@ const helpSections = [
     ],
   },
   {
+    title: '地图',
+    items: [
+      '只显示带 GPS 坐标的本人照片，圆点大小代表当天照片数量，点击圆点可直达当天。',
+      '「按范围找照片」后在图上点选中心，调节半径即可看到这一带的照片；默认半径由所有者在系统设置里配置。',
+      '照片详情里的「位置」按钮可查看单张照片的详细位置，坐标仅本人可见。',
+    ],
+  },
+  {
     title: '搜索',
     items: [
       '按关键词搜索正文、照片 AI 描述与关键词，结果按天卡片展示，点开直达当天。',
@@ -201,6 +209,7 @@ const FALLBACK_MENUS = [
   { id: 'f2', name: '时间线', path: '/Main/Timeline', icon: 'lucide:history', children: [] },
   { id: 'f7', name: '人物', path: '/Main/Person', icon: 'lucide:users-round', children: [] },
   { id: 'f6', name: '搜索', path: '/Main/Search', icon: 'lucide:search', children: [] },
+  { id: 'f8', name: '地图', path: '/Main/Map', icon: 'lucide:map', children: [] },
   { id: 'f3', name: '统计', path: '/Main/Stats', icon: 'lucide:chart-column', children: [] },
   { id: 'f5', name: '共享', path: '/Main/Share', icon: 'lucide:share-2', children: [] },
   {

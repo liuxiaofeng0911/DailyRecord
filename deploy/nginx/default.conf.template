@@ -48,6 +48,19 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 
+    location /api/map/tile/ {
+        proxy_pass http://${API_UPSTREAM}/map/tile/;
+        proxy_cache photo_cache;
+        proxy_cache_key "tile$uri$is_args$args";
+        proxy_cache_valid 200 7d;
+        proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504;
+        add_header X-Cache-Status $upstream_cache_status always;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
     location /api/ {
         proxy_pass http://${API_UPSTREAM}/;
         proxy_read_timeout 300s;

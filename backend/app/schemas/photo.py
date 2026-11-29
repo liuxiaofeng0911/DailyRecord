@@ -49,6 +49,10 @@ class PhotoDescribeRequest(CamelModel):
     id: StrId
 
 
+class PhotoLocationRequest(CamelModel):
+    id: StrId
+
+
 class AiBackfillRequest(CamelModel):
     start: date
     end: date

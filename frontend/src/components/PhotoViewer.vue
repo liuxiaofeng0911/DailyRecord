@@ -73,6 +73,20 @@
       </div>
 
       <div class="pv-toolbar">
+        <a-tooltip :title="locationHint">
+          <button
+            type="button"
+            class="pv-text-btn location-btn"
+            :disabled="current?.geoState !== 'ok'"
+            aria-label="查看照片位置"
+            @click="openLocation"
+          >
+            <AppIcon name="lucide:map-pin" :size="14" />
+            位置
+          </button>
+        </a-tooltip>
+        <span v-if="current?.city" class="pv-location">{{ current.place || current.city }}</span>
+        <span class="pv-divider" />
         <template v-if="!isVideo">
           <a-tooltip title="缩小">
             <button type="button" class="pv-icon" aria-label="缩小" @click="zoomBy(-0.25)">
@@ -108,15 +122,84 @@
         </template>
         <span v-else class="pv-hint">视频不支持旋转缩放，可用两侧按钮切换</span>
       </div>
+
+      <div v-if="locationOpen" class="pv-loc-mask" @click.self="locationOpen = false">
+        <div class="pv-loc-card">
+          <div class="pv-loc-head">
+            <strong>照片位置</strong>
+            <button
+              type="button"
+              class="pv-icon"
+              aria-label="关闭位置"
+              title="关闭位置弹窗"
+              @click="locationOpen = false"
+            >
+              <AppIcon name="lucide:x" :size="18" />
+            </button>
+          </div>
+          <a-spin :spinning="locationLoading">
+            <template v-if="locationInfo">
+              <p class="loc-place">{{ locationInfo.place || locationInfo.city || '未记录地点' }}</p>
+              <p class="muted loc-time">{{ locationInfo.takenAt || '' }}</p>
+              <a-alert
+                v-if="!locationInfo.canView"
+                type="info"
+                show-icon
+                :message="locationInfo.message || '位置仅照片本人可见'"
+              />
+              <PhotoMap
+                v-else-if="locationInfo.latitude != null"
+                :tile-url="mapConfig.tileUrl"
+                :attribution="mapConfig.attribution"
+                :center="[locationInfo.latitude, locationInfo.longitude]"
+                :zoom="14"
+                height="300px"
+                :fit-markers="false"
+                :markers="[
+                  {
+                    latitude: locationInfo.latitude,
+                    longitude: locationInfo.longitude,
+                    label: locationInfo.place || locationInfo.city || '照片位置',
+                    photoCount: 1,
+                  },
+                ]"
+              />
+              <a-empty
+                v-else
+                description="这张照片没有坐标，可能照片库没读到 GPS 信息"
+              />
+              <div class="loc-actions">
+                <a-button
+                  v-if="locationInfo.date"
+                  title="打开这张照片拍摄当天的记录"
+                  @click="openLocationDay"
+                >
+                  打开当天
+                </a-button>
+                <a-button
+                  v-if="locationInfo.latitude != null"
+                  type="primary"
+                  title="在地图页以此为中心查找附近照片"
+                  @click="openInMap"
+                >
+                  在地图中查看
+                </a-button>
+              </div>
+            </template>
+          </a-spin>
+        </div>
+      </div>
     </div>
   </Teleport>
 </template>
 
 <script setup>
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 
-import { photoApi } from '@/api/api'
+import { mapApi, photoApi } from '@/api/api'
 import AppIcon from '@/components/AppIcon.vue'
+import PhotoMap from '@/components/PhotoMap.vue'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -124,6 +207,7 @@ const props = defineProps({
   startIndex: { type: Number, default: 0 },
 })
 const emit = defineEmits(['update:open'])
+const router = useRouter()
 
 const MIN_SCALE = 0.3
 const MAX_SCALE = 6
@@ -136,12 +220,21 @@ const offset = reactive({ x: 0, y: 0 })
 const dragging = ref(false)
 const loading = ref(false)
 const failed = ref(false)
+const locationOpen = ref(false)
+const locationInfo = ref(null)
+const locationLoading = ref(false)
+const mapConfig = reactive({ tileUrl: '', attribution: '' })
 
 const current = computed(() => props.photos[index.value] || null)
 const isVideo = computed(() => current.value?.mediaType === 'VIDEO')
 const src = computed(() => (current.value ? photoApi.original(current.value.id) : ''))
 const title = computed(() => current.value?.caption || '照片预览')
 const multiple = computed(() => props.photos.length > 1)
+const locationHint = computed(() =>
+  current.value?.geoState === 'ok'
+    ? '查看这张照片的详细位置，可在地图中查看'
+    : '这张照片没有坐标，无法显示详细位置',
+)
 const mediaStyle = computed(() => ({
   transform: `translate3d(${offset.x}px, ${offset.y}px, 0) rotate(${rotate.value}deg) scale(${scale.value})`,
 }))
@@ -196,6 +289,42 @@ function onWheel(event) {
   if (isVideo.value) return
   const delta = event.deltaY > 0 ? -STEP : STEP
   zoomBy(delta)
+}
+
+async function openLocation() {
+  if (!current.value || current.value.geoState !== 'ok') return
+  locationOpen.value = true
+  locationLoading.value = true
+  locationInfo.value = null
+  try {
+    if (!mapConfig.tileUrl) {
+      try {
+        Object.assign(mapConfig, await mapApi.config())
+      } catch {
+        // 地图配置失败时仍展示地点文字
+      }
+    }
+    locationInfo.value = await photoApi.location(current.value.id)
+  } finally {
+    locationLoading.value = false
+  }
+}
+
+function openLocationDay() {
+  const date = locationInfo.value?.date
+  locationOpen.value = false
+  emit('update:open', false)
+  if (date) router.push({ path: '/Main/Today', query: { date } })
+}
+
+function openInMap() {
+  const latitude = locationInfo.value?.latitude
+  const longitude = locationInfo.value?.longitude
+  locationOpen.value = false
+  emit('update:open', false)
+  if (latitude != null && longitude != null) {
+    router.push({ path: '/Main/Map', query: { lat: latitude, lng: longitude } })
+  }
 }
 
 function onPointerDown(event) {
@@ -312,6 +441,8 @@ watch(current, () => {
   resetTransform()
   failed.value = false
   loading.value = !isVideo.value
+  locationOpen.value = false
+  locationInfo.value = null
 })
 
 onBeforeUnmount(() => {
@@ -428,6 +559,27 @@ onBeforeUnmount(() => {
   justify-content: center;
   gap: 6px;
   padding: 14px 18px;
+  flex-wrap: wrap;
+}
+
+.location-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+.pv-location {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.7);
 }
 
 .pv-icon {
@@ -489,6 +641,60 @@ onBeforeUnmount(() => {
   transform: translate(-50%, -50%);
   font-size: 13px;
   color: rgba(255, 255, 255, 0.75);
+}
+
+.loc-place {
+  margin: 0 0 2px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--app-text-1);
+}
+
+.loc-time {
+  margin: 0 0 10px;
+  font-size: 12px;
+}
+
+.loc-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+
+.pv-loc-mask {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.pv-loc-card {
+  width: min(520px, 92vw);
+  max-height: 88vh;
+  overflow: auto;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--app-bg-container);
+  color: var(--app-text-1);
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.35);
+}
+
+.pv-loc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+
+  .pv-icon {
+    background: var(--app-bg-elevated);
+    color: var(--app-text-2);
+  }
 }
 
 @keyframes pv-fade {

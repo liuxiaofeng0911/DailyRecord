@@ -39,6 +39,7 @@ export const photoApi = {
   trashPurge: (ids) => Post('/photo/trash/purge', { ids }),
   thumbnail: (id) => `/api/photo/thumbnail/${id}`,
   original: (id) => `/api/photo/original/${id}`,
+  location: (id) => Post('/photo/location', { id }),
 }
 
 export const immichApi = {
@@ -59,6 +60,12 @@ export const personApi = {
 
 export const statsApi = {
   overview: (year) => Post('/stats/overview', { year }),
+}
+
+export const mapApi = {
+  config: () => Post('/map/config'),
+  points: (payload = {}) => Post('/map/points', payload),
+  nearby: (payload) => Post('/map/nearby', payload),
 }
 
 export const tagApi = {

@@ -86,6 +86,18 @@
               style="width: 200px"
             />
           </a-form-item>
+          <a-form-item
+            label="地图默认半径（公里）"
+            extra="地图「按范围找照片」的初始半径，用户仍可在页面临时调整。"
+          >
+            <a-input-number
+              v-model:value="business.mapRadiusKm"
+              :min="1"
+              :max="100"
+              :precision="0"
+              style="width: 200px"
+            />
+          </a-form-item>
           <a-form-item label="AI 自动注释">
             <a-switch
               v-model:checked="business.aiEnabled"
@@ -210,6 +222,7 @@ const business = reactive({
   trashKeepDays: 30,
   purgeTime: '03:30',
   aiEnabled: false,
+  mapRadiusKm: 5,
 })
 const photoStatus = ref({ enabled: false, available: false, message: '' })
 const photoLoading = ref(false)
@@ -253,6 +266,7 @@ async function load() {
     business.trashKeepDays = Number(switches.value.DAILYRECORD_TRASH_KEEP_DAYS) || 30
     business.purgeTime = switches.value.DAILYRECORD_PURGE_TIME || '03:30'
     business.aiEnabled = switches.value.DAILYRECORD_AI_ENABLED === '1'
+    business.mapRadiusKm = Number(switches.value.DAILYRECORD_MAP_RADIUS_KM) || 5
   } finally {
     loading.value = false
   }
@@ -266,6 +280,7 @@ async function saveBusinessConfig() {
       ['DAILYRECORD_TRASH_KEEP_DAYS', String(business.trashKeepDays || 30)],
       ['DAILYRECORD_PURGE_TIME', business.purgeTime || '03:30'],
       ['DAILYRECORD_AI_ENABLED', business.aiEnabled ? '1' : 'N'],
+      ['DAILYRECORD_MAP_RADIUS_KM', String(business.mapRadiusKm || 5)],
     ]
     const saved = {}
     for (const [key, enabled] of payloads) {
@@ -276,6 +291,7 @@ async function saveBusinessConfig() {
       uploadMaxMb: Number(saved.DAILYRECORD_UPLOAD_MAX_MB) || business.uploadMaxMb,
       trashKeepDays: Number(saved.DAILYRECORD_TRASH_KEEP_DAYS) || business.trashKeepDays,
       aiEnabled: saved.DAILYRECORD_AI_ENABLED === '1',
+      mapRadiusKm: Number(saved.DAILYRECORD_MAP_RADIUS_KM) || business.mapRadiusKm,
     })
     message.success('业务配置已保存')
   } finally {

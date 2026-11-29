@@ -20,7 +20,7 @@ export default {
     menus: [],
     menusLoaded: false,
     // 站点业务配置（仅用于展示上传上限、回收站天数等，OWNER 可在系统设置修改）
-    settings: { uploadMaxMb: 200, trashKeepDays: 30, aiEnabled: false },
+    settings: { uploadMaxMb: 200, trashKeepDays: 30, aiEnabled: false, mapRadiusKm: 5 },
   }),
   getters: {
     isLoggedIn: (state) => Boolean(state.token),
@@ -94,13 +94,13 @@ export default {
       commit('setToken', '')
       commit('setUserInfo', null)
       commit('setMenus', [])
-      commit('setSettings', { uploadMaxMb: 200, trashKeepDays: 30, aiEnabled: false })
+      commit('setSettings', { uploadMaxMb: 200, trashKeepDays: 30, aiEnabled: false, mapRadiusKm: 5 })
     },
     clear({ commit }) {
       commit('setToken', '')
       commit('setUserInfo', null)
       commit('setMenus', [])
-      commit('setSettings', { uploadMaxMb: 200, trashKeepDays: 30, aiEnabled: false })
+      commit('setSettings', { uploadMaxMb: 200, trashKeepDays: 30, aiEnabled: false, mapRadiusKm: 5 })
     },
   },
 }

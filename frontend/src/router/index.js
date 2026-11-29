@@ -46,6 +46,12 @@ const routes = [
         meta: { title: '搜索' },
       },
       {
+        path: 'Map',
+        name: 'Map',
+        component: () => import('@/views/Main/Map/index.vue'),
+        meta: { title: '地图' },
+      },
+      {
         path: 'Stats',
         name: 'Stats',
         component: () => import('@/views/Main/Stats/index.vue'),
