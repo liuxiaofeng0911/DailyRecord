@@ -49,7 +49,7 @@
             </button>
           </a-tooltip>
           <ThemeSelect />
-          <a-dropdown :menu="userMenu" trigger="click">
+          <a-dropdown :menu="userMenu" :trigger="['click']">
             <button
               type="button"
               class="user-button"

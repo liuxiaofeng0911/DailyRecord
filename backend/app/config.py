@@ -59,9 +59,13 @@ class Settings(BaseSettings):
     embed_dim: int = 1024
 
     max_upload_mb: int = 200
-    # 地图：瓦片由后端代理（同源，避免 CSP 与跨域问题），默认用 OSM 公共瓦片
-    map_tile_url: str = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-    map_tile_subdomains: str = "abc"
+    # 地图：瓦片由后端代理（同源，避免 CSP 与跨域问题）。默认高德，国内直连可用；可换 OSM/自建瓦片
+    map_tile_url: str = (
+        "https://webrd0{s}.is.autonavi.com/appmaptile"
+        "?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}"
+    )
+    map_tile_subdomains: str = "1234"
+    map_tile_attribution: str = "© 高德地图"
     map_radius_km: int = 5
     cors_origins: str = "http://localhost:5173,http://localhost:8080"
 

@@ -68,8 +68,8 @@ def _photo_date(photo: Photo) -> date:
 def map_config(db: Session = Depends(get_db)):
     return ok(
         {
-            "tileUrl": "/api/map/tile/{z}/{x}/{y}.png",
-            "attribution": "© OpenStreetMap contributors",
+            "tileUrl": "/api/map/tile/{z}/{x}/{y}",
+            "attribution": settings.map_tile_attribution,
             "defaultRadiusKm": site_config.map_radius_km(db),
             "maxRadiusKm": site_config.MAP_RADIUS_LIMIT,
             "tileEnabled": bool(settings.map_tile_url),
