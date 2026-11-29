@@ -92,7 +92,9 @@
               checked-children="开启"
               un-checked-children="关闭"
             />
-            <span class="muted config-inline">需确保 Ollama 已部署并加载视觉模型。</span>
+            <span class="muted config-inline">
+              控制照片注释、当日草稿与语义索引；需 Ollama 已加载视觉模型，语义检索另需 bge-m3。
+            </span>
           </a-form-item>
         </a-form>
       </a-spin>

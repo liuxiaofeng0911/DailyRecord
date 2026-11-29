@@ -47,6 +47,17 @@
           style="width: 150px"
           @press-enter="applyFilters"
         />
+        <a-tooltip :title="semanticHint">
+          <label class="semantic-toggle" :title="semanticHint">
+            <a-switch
+              v-model:checked="filters.semantic"
+              size="small"
+              :disabled="!semanticEnabled"
+              @change="applyFilters"
+            />
+            <span>语义检索</span>
+          </label>
+        </a-tooltip>
         <a-button type="primary" title="按当前关键词与筛选条件搜索" @click="applyFilters">
           筛选
         </a-button>
@@ -55,6 +66,22 @@
       <p class="muted search-tip">
         关键词会同时匹配正文、照片 AI 描述与关键词；只选日期/心情/标签也可以浏览。
       </p>
+      <div v-if="semanticEnabled" class="semantic-row">
+        <span class="muted">
+          语义索引：已建 {{ embeddingInfo?.embedded || 0 }} 天（共
+          {{ embeddingInfo?.total || 0 }} 天记录），模型 {{ embeddingInfo?.model || '-' }}
+        </span>
+        <a-tooltip title="把全部记录的正文与照片注释重新做向量索引，后台进行，完成后语义检索更准">
+          <a-button size="small" :loading="rebuilding" @click="rebuildEmbedding">重建索引</a-button>
+        </a-tooltip>
+      </div>
+      <a-alert
+        v-if="semanticMessage"
+        type="info"
+        show-icon
+        :message="semanticMessage"
+        style="margin-top: 8px"
+      />
     </section>
 
     <a-spin :spinning="loading">
@@ -146,6 +173,7 @@
 </template>
 
 <script setup>
+import { message } from 'antdv-next'
 import dayjs from 'dayjs'
 import { computed, onActivated, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -174,11 +202,22 @@ const filters = reactive({
   mood: route.query.mood || undefined,
   tag: route.query.tag || '',
   city: route.query.city || '',
+  semantic: route.query.semantic === '1',
   range:
     route.query.start && route.query.end
       ? [dayjs(route.query.start), dayjs(route.query.end)]
       : null,
 })
+
+const semanticEnabled = computed(() => Boolean(store.state.auth.settings?.semanticEnabled))
+const semanticHint = computed(() =>
+  semanticEnabled.value
+    ? '开启后除了字面匹配，还会用天级向量找出「意思相近」的记录，例如搜「海边」也能找到「沙滩」'
+    : '当前环境未启用语义检索（需要 pgvector 与 AI 总开关），暂时只能按关键词匹配',
+)
+const semanticMessage = ref('')
+const embeddingInfo = ref(null)
+const rebuilding = ref(false)
 
 const moodOptions = computed(() =>
   moodNames((store.state.dict.groups.MOOD || []).map((item) => item.name)).map((name) => ({
@@ -262,15 +301,43 @@ async function load() {
       mood: filters.mood || null,
       tag: filters.tag.trim() || null,
       city: filters.city.trim() || null,
+      semantic: Boolean(filters.semantic && semanticEnabled.value),
       start: range ? range[0].format('YYYY-MM-DD') : null,
       end: range ? range[1].format('YYYY-MM-DD') : null,
       page: { pageNumber: pageNumber.value, pageSize: pageSize.value },
     })
     entries.value = data.list || []
     total.value = data.totalRow || 0
+    const meta = data.meta || {}
+    semanticMessage.value =
+      meta.mode === 'hybrid'
+        ? `语义 + 关键词混合排序：向量命中 ${meta.vectorHit ?? 0} 天，关键词命中 ${meta.keywordHit ?? 0} 天`
+        : meta.message || ''
     renderedVersion.value = store.state.app.dataVersion.entries
   } finally {
     loading.value = false
+  }
+}
+
+async function loadEmbeddingStatus() {
+  if (!semanticEnabled.value) return
+  try {
+    embeddingInfo.value = await searchApi.embeddingStatus()
+  } catch {
+    embeddingInfo.value = null
+  }
+}
+
+async function rebuildEmbedding() {
+  rebuilding.value = true
+  try {
+    const result = await searchApi.embeddingRebuild()
+    message.success(`${result.queued} 条记录已排队重建语义索引，稍后自动生效`)
+    setTimeout(loadEmbeddingStatus, 4000)
+  } catch {
+    // 失败提示由 axios 拦截器统一展示
+  } finally {
+    rebuilding.value = false
   }
 }
 
@@ -283,6 +350,7 @@ function syncQuery() {
       mood: filters.mood || undefined,
       tag: filters.tag.trim() || undefined,
       city: filters.city.trim() || undefined,
+      semantic: filters.semantic ? '1' : undefined,
       start: range ? range[0].format('YYYY-MM-DD') : undefined,
       end: range ? range[1].format('YYYY-MM-DD') : undefined,
       page: pageNumber.value > 1 ? pageNumber.value : undefined,
@@ -316,6 +384,7 @@ function syncFromQuery() {
   const mood = route.query.mood || undefined
   const tag = route.query.tag || ''
   const city = route.query.city || ''
+  const semantic = route.query.semantic === '1'
   const start = route.query.start || ''
   const end = route.query.end || ''
   const currentStart = filters.range?.[0]?.format('YYYY-MM-DD') || ''
@@ -325,6 +394,7 @@ function syncFromQuery() {
     mood === filters.mood &&
     tag === filters.tag &&
     city === filters.city &&
+    semantic === filters.semantic &&
     start === currentStart &&
     end === currentEnd
   ) {
@@ -334,6 +404,7 @@ function syncFromQuery() {
   filters.mood = mood
   filters.tag = tag
   filters.city = city
+  filters.semantic = semantic
   filters.range = start && end ? [dayjs(start), dayjs(end)] : null
   pageNumber.value = Number(route.query.page) || 1
   return true
@@ -346,6 +417,7 @@ function openDay(date) {
 onMounted(() => {
   if (syncFromQuery()) pageNumber.value = Number(route.query.page) || 1
   load()
+  loadEmbeddingStatus()
 })
 
 onActivated(() => {
@@ -392,6 +464,25 @@ onActivated(() => {
   margin: 0;
   font-size: 12px;
   line-height: 1.7;
+}
+
+.semantic-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+  font-size: 13px;
+  color: var(--app-text-2);
+  cursor: pointer;
+  user-select: none;
+}
+
+.semantic-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
 }
 
 .result-count {

@@ -93,6 +93,18 @@ async def merge_video_clip(frames: list[str], note_hint: str = "") -> tuple[str,
     return _parse_result(await generate(settings.ollama_vlm_model, prompt))
 
 
+async def draft_day(day_label: str, material: str) -> str:
+    """把当天照片注释汇总成 2-4 句可编辑的日记草稿（不写库，由人改完再保存）。"""
+    prompt = (
+        f"你是生活记录助手。下面是 {day_label} 的照片注释与关键词，"
+        "请用第一人称写 2 到 4 句当天的小结，语气平实、具体，像写给自己的备忘。\n"
+        "要求：只使用素材里出现的信息，不编造人物、地点与事件；"
+        "不要分点、不要标题、不要 Markdown，直接输出正文；总长度不超过 200 字。\n\n"
+        f"素材：\n{material[:6000]}"
+    )
+    return await generate(settings.ollama_text_model, prompt)
+
+
 async def summarize_period(label: str, material: str) -> str:
     prompt = (
         f"你是生活记录助手。下面是 {label} 的每日记录与照片描述。"

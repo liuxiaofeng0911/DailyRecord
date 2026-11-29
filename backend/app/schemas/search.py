@@ -12,6 +12,8 @@ class SearchRequest(CamelModel):
     mood: str | None = None
     tag: str | None = None
     city: str | None = None
+    # 语义检索：与关键词结果做 RRF 融合，环境不支持时后端自动退回纯关键词
+    semantic: bool = False
     page: dict | None = None
     page_number: int | None = None
     page_size: int | None = None

@@ -18,18 +18,24 @@ from ..schemas.entry import PhotoOut
 from ..schemas.photo import (
     AiBackfillRequest,
     AiStatusRequest,
+    AssignDatesRequest,
+    BackfillDaySummary,
+    BackfillResult,
     PhotoDeleteRequest,
     PhotoDescribeRequest,
     PhotoIdsRequest,
     PhotoListRequest,
     PhotoUpdateRequest,
     TrashListRequest,
+    UploadError,
     UploadResult,
 )
 from ..services import (
     ai_caption,
     audit,
+    backfill,
     credential_service,
+    embedding,
     photo_service,
     share_service,
     site_config,
@@ -157,6 +163,194 @@ async def upload(
     db.commit()
     ai_caption.enqueue([photo.id for photo in created if photo.ai_state == "pending"])
     return ok(UploadResult(photos=[PhotoOut.model_validate(p) for p in created], errors=errors))
+
+
+BACKFILL_MAX_FILES = 60
+
+
+@router.post("/import/batch")
+async def import_batch(
+    request: Request,
+    db: Session = Depends(get_db),
+    user: UserContext = Depends(get_current_user),
+):
+    """历史照片批量回填：按 EXIF 拍摄时间自动归到当天，读不到时间的进入待归日列表。"""
+    form = await request.form()
+    uploads = [
+        value
+        for key, value in form.multi_items()
+        if key in ("files", "files[]") and hasattr(value, "filename")
+    ]
+    if not uploads:
+        raise ApiError(codes.BAD_REQUEST, "请选择要回填的文件")
+    if len(uploads) > BACKFILL_MAX_FILES:
+        raise ApiError(codes.BAD_REQUEST, f"单次最多回填 {BACKFILL_MAX_FILES} 个文件")
+
+    entity = db.get(ComUser, user.id)
+    credential = await credential_service.ensure_credential(db, entity) if entity else None
+    client = credential_service.user_client(db, user.id)
+    album_id = (credential.album_id or "") if credential else ""
+    upload_limit_mb = site_config.upload_max_mb(db)
+    ai_ready = site_config.ai_enabled(db) and entity is not None and entity.ai_caption_enabled
+
+    grouped: dict[date, list[Photo]] = {}
+    undated: list[Photo] = []
+    created: list[Photo] = []
+    errors: list[dict] = []
+    for upload in uploads:
+        filename = upload.filename or "upload"
+        try:
+            content = await storage.read_upload(upload, upload_limit_mb)
+            shot_at = storage.exif_taken_at(content)
+            stored = await storage.store(
+                user_id=user.id,
+                filename=filename,
+                content=content,
+                content_type=upload.content_type or "",
+                client=client,
+                album_id=album_id,
+                taken_at=shot_at,
+            )
+        except ApiError as exc:
+            errors.append({"filename": filename, "reason": exc.message})
+            continue
+        except ImmichError as exc:
+            errors.append({"filename": filename, "reason": str(exc)})
+            continue
+
+        day = shot_at.date() if shot_at else None
+        photo = Photo(
+            user_id=user.id,
+            entry_id=None,
+            immich_asset_id=stored["immich_asset_id"],
+            storage_kind=stored["storage_kind"],
+            local_path=stored["local_path"],
+            mime_type=stored["mime_type"],
+            media_type=stored["media_type"],
+            origin="upload",
+            taken_at=shot_at,
+            time_unknown=day is None,
+            ai_state="pending" if day and ai_ready else "disabled",
+            city=stored.get("city"),
+            place=stored.get("place"),
+            latitude=stored.get("latitude"),
+            longitude=stored.get("longitude"),
+            geo_state=stored.get("geo_state") or "none",
+            width=stored["width"],
+            height=stored["height"],
+            duration_ms=stored["duration_ms"],
+            insert_user=user.userid,
+        )
+        db.add(photo)
+        created.append(photo)
+        if day is None:
+            undated.append(photo)
+        else:
+            grouped.setdefault(day, []).append(photo)
+
+    if not created:
+        db.rollback()
+        reason = "；".join(f"{item['filename']}: {item['reason']}" for item in errors)
+        raise ApiError(codes.BAD_REQUEST, reason or "回填失败")
+
+    db.flush()
+    entries: list[DailyEntry] = []
+    summaries: list[BackfillDaySummary] = []
+    for day in sorted(grouped):
+        entry = backfill.attach_day(db, user.id, grouped[day], day, user.userid)
+        entries.append(entry)
+        summaries.append(BackfillDaySummary(date=day, count=len(grouped[day])))
+    db.commit()
+    ai_caption.enqueue([photo.id for photo in created if photo.ai_state == "pending"])
+    embedding.enqueue([entry.id for entry in entries])
+    return ok(
+        BackfillResult(
+            imported=len(created),
+            dated=summaries,
+            undated=[PhotoOut.model_validate(photo) for photo in undated],
+            errors=[UploadError(**item) for item in errors],
+            limit=BACKFILL_MAX_FILES,
+        )
+    )
+
+
+@router.post("/import/undated")
+def undated_list(
+    db: Session = Depends(get_db),
+    user: UserContext = Depends(get_current_user),
+):
+    """待人工归日的照片：没有拍摄时间、也未归属任何记录。"""
+    rows = backfill.undated_photos(db, user.id)
+    return ok([PhotoOut.model_validate(row) for row in rows])
+
+
+@router.post("/import/assign")
+def assign_dates(
+    payload: AssignDatesRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: UserContext = Depends(get_current_user),
+):
+    """把勾选的照片一次性归到指定日期，并补做 AI 注释。"""
+    ids = [int(item) for item in payload.ids if str(item).isdigit()]
+    if not ids:
+        raise ApiError(codes.BAD_REQUEST, "请选择要归日的照片")
+    rows = list(
+        db.scalars(
+            select(Photo).where(
+                Photo.id.in_(ids), Photo.user_id == user.id, Photo.deleted_at.is_(None)
+            )
+        ).all()
+    )
+    if not rows:
+        raise not_found("照片不存在")
+
+    before = {
+        photo.id: photo.taken_at.strftime("%Y-%m-%d %H:%M:%S") if photo.taken_at else None
+        for photo in rows
+    }
+    entity = db.get(ComUser, user.id)
+    ai_ready = site_config.ai_enabled(db) and entity is not None and entity.ai_caption_enabled
+    entry = backfill.attach_day(db, user.id, rows, payload.date, user.userid)
+
+    queued: list[int] = []
+    for photo in rows:
+        after = photo.taken_at.strftime("%Y-%m-%d %H:%M:%S") if photo.taken_at else None
+        if before[photo.id] != after:
+            _log_photo(
+                db,
+                photo,
+                user,
+                "UPDATE",
+                [
+                    {
+                        "field": "takenAt",
+                        "op": "replace",
+                        "before": before[photo.id],
+                        "after": after,
+                        # 只知日期、没有真实拍摄时间时明确标记，避免被当成 00:00 拍摄
+                        "timeUnknown": bool(photo.time_unknown),
+                    }
+                ],
+                request,
+            )
+        if (
+            ai_ready
+            and photo.caption_source != "manual"
+            and not (photo.caption or "").strip()
+        ):
+            photo.ai_state = "pending"
+            queued.append(photo.id)
+    db.commit()
+    ai_caption.enqueue(queued)
+    embedding.enqueue([entry.id])
+    return ok(
+        {
+            "assigned": len(rows),
+            "date": payload.date.isoformat(),
+            "aiQueued": len(queued),
+        }
+    )
 
 
 @router.post("/list")
@@ -301,6 +495,8 @@ def update_photo(
             photo.taken_at.strftime("%Y-%m-%d %H:%M:%S") if photo.taken_at else None
         )
         photo.taken_at = payload.taken_at
+        # 用户明确填了具体时间，就不再标记为「时间未知」
+        photo.time_unknown = False
         after_taken = photo.taken_at.strftime("%Y-%m-%d %H:%M:%S")
         if before_taken != after_taken:
             changes.append(

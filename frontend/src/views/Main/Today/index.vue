@@ -36,6 +36,16 @@
             :maxlength="5000"
             show-count
           />
+          <div class="note-actions">
+            <a-tooltip :title="draftHint">
+              <a-button size="small" :loading="draftLoading" :disabled="!aiEnabled" @click="generateDraft">
+                AI 生成今日草稿
+              </a-button>
+            </a-tooltip>
+            <span class="muted draft-tip">
+              草稿只是开头：填入文本框后可随意删改，改完再点「保存」，不会自动写库。
+            </span>
+          </div>
         </section>
 
         <section class="surface meta-card">
@@ -121,6 +131,11 @@
               <a-tooltip :title="immichHint">
                 <a-button @click="openImmich">从照片库导入</a-button>
               </a-tooltip>
+              <a-tooltip
+                title="批量选择旧照片，按拍摄时间自动归到当天；读不到时间的可批量指定日期，并自动补 AI 注释"
+              >
+                <a-button @click="backfillOpen = true">回填旧照片</a-button>
+              </a-tooltip>
               <a-tooltip :title="`回收站保留 ${trashKeepDays} 天，期间可恢复或彻底删除`">
                 <a-button @click="trashOpen = true">
                   回收站<span v-if="trashCount" class="trash-count">{{ trashCount }}</span>
@@ -166,6 +181,10 @@
                   <p v-if="photo.place || photo.city" class="ai-note-place">
                     <AppIcon name="lucide:map-pin" :size="12" />
                     {{ photo.place || photo.city }}
+                  </p>
+                  <p v-if="photo.timeUnknown" class="ai-note-place">
+                    <AppIcon name="lucide:clock" :size="12" />
+                    时间未知（只知日期）
                   </p>
                   <p class="ai-note-text">{{ photo.caption || '（无描述）' }}</p>
                   <div v-if="photo.aiKeywords?.length" class="ai-note-tags">
@@ -261,6 +280,7 @@
 
     <HistoryDrawer v-model:open="historyOpen" :date="date" />
     <TrashDrawer v-model:open="trashOpen" @changed="onTrashChanged" />
+    <BackfillDrawer v-model:open="backfillOpen" @changed="onBackfillChanged" />
   </div>
 </template>
 
@@ -273,6 +293,7 @@ import { useStore } from 'vuex'
 
 import { authApi, entryApi, immichApi, photoApi, tagApi } from '@/api/api'
 import AppIcon from '@/components/AppIcon.vue'
+import BackfillDrawer from '@/components/BackfillDrawer.vue'
 import PhotoGrid from '@/components/PhotoGrid.vue'
 import HistoryDrawer from '@/components/HistoryDrawer.vue'
 import RefreshButton from '@/components/RefreshButton.vue'
@@ -304,6 +325,8 @@ const lastUpdated = ref(null)
 const historyOpen = ref(false)
 const trashOpen = ref(false)
 const trashCount = ref(0)
+const backfillOpen = ref(false)
+const draftLoading = ref(false)
 const tagOptions = ref([])
 const recentTags = ref([])
 const moodSearch = ref('')
@@ -320,6 +343,12 @@ const mobile = computed(() => store.state.app.mobile)
 const uploadMaxMb = computed(() => store.state.auth.settings?.uploadMaxMb || 200)
 const trashKeepDays = computed(() => store.state.auth.settings?.trashKeepDays || 30)
 const aiCaption = computed(() => store.state.auth.userInfo?.aiCaptionEnabled !== false)
+const aiEnabled = computed(() => Boolean(store.state.auth.settings?.aiEnabled))
+const draftHint = computed(() =>
+  aiEnabled.value
+    ? '把当天照片的 AI 注释汇总成 2-4 句话填进文本框；你改完再点保存，原正文不会被自动覆盖'
+    : 'AI 总开关未开启，开启后才能用照片注释生成草稿',
+)
 const aiCaptionHint = computed(() =>
   aiCaption.value
     ? '开启后，上传的照片和视频会自动生成一句描述与关键词，在照片下方折叠展示，不写入正文；由本地 AI 模型处理，可能较慢'
@@ -482,6 +511,48 @@ function bumpVersions() {
 function onTrashChanged() {
   bumpVersions()
   load()
+}
+
+/* 回填可能改动多天照片，只刷新当前页；有未保存内容时保留输入 */
+function onBackfillChanged() {
+  bumpVersions()
+  if (!dirty.value) load()
+}
+
+async function generateDraft() {
+  if (!aiEnabled.value) {
+    message.warning('AI 总开关未开启，开启后才能生成草稿')
+    return
+  }
+  draftLoading.value = true
+  try {
+    const data = await entryApi.draft(date.value)
+    const draft = (data.draft || '').trim()
+    if (!draft) {
+      message.info('AI 没有返回可用草稿，稍后再试')
+      return
+    }
+    if (note.value.trim()) {
+      Modal.confirm({
+        title: '正文已有内容',
+        content: '草稿会追加到正文末尾，你可以再删改；不会自动保存。',
+        okText: '追加草稿',
+        cancelText: '取消',
+        okButtonProps: { title: '把草稿追加到正文末尾' },
+        cancelButtonProps: { title: '取消并保留原正文' },
+        onOk: () => {
+          note.value = `${note.value.trimEnd()}\n\n${draft}`
+        },
+      })
+      return
+    }
+    note.value = draft
+    message.success(`已根据 ${data.photoCount || 0} 条照片注释生成草稿，改完记得保存`)
+  } catch {
+    // 失败提示由 axios 拦截器统一展示
+  } finally {
+    draftLoading.value = false
+  }
 }
 
 function manualRefresh() {
@@ -813,6 +884,19 @@ onBeforeUnmount(() => {
   resize: none;
 }
 
+.note-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+.draft-tip {
+  font-size: 12px;
+  line-height: 1.6;
+}
+
 .meta-card {
   display: flex;
   gap: 20px;
@@ -941,6 +1025,12 @@ onBeforeUnmount(() => {
   .ai-toggle {
     padding: 0 2px;
     font-size: 12px;
+  }
+
+  .note-actions {
+    :deep(.ant-btn) {
+      width: 100%;
+    }
   }
 }
 

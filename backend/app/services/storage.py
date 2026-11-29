@@ -6,7 +6,9 @@
 
 import io
 import logging
+import re
 import uuid
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from fastapi import UploadFile
@@ -68,6 +70,41 @@ VIDEO_EXTS = {
 CHUNK = 1024 * 1024
 # 本地图片预览最长边，避免手机端网格加载数 MB 原图
 PREVIEW_MAX_EDGE = 1280
+# EXIF 拍摄时间：DateTimeOriginal / DateTimeDigitized / DateTime
+EXIF_DATE_TAGS = (36867, 36868, 306)
+EXIF_DATE_RE = re.compile(r"^(\d{4})[:\-](\d{2})[:\-](\d{2})[ T](\d{2}):(\d{2}):(\d{2})")
+
+
+def _parse_exif_datetime(text: str) -> datetime | None:
+    match = EXIF_DATE_RE.match((text or "").strip())
+    if match is None:
+        return None
+    try:
+        value = datetime(*(int(part) for part in match.groups()))
+    except ValueError:
+        return None
+    # 明显不合理的年份（未设置时间、设备时钟错乱）不当作拍摄时间，交给人工归日
+    if value.year < 1970 or value > now_shanghai() + timedelta(days=1):
+        return None
+    return value
+
+
+def exif_taken_at(content: bytes) -> datetime | None:
+    """读取图片 EXIF 拍摄时间，回填旧照片时用来自动归到拍摄当天。"""
+    try:
+        with Image.open(io.BytesIO(content)) as image:
+            exif = image.getexif()
+    except (UnidentifiedImageError, OSError, ValueError):
+        return None
+    for tag in EXIF_DATE_TAGS:
+        raw = exif.get(tag)
+        if not raw:
+            continue
+        text = raw.decode("ascii", "ignore") if isinstance(raw, bytes) else str(raw)
+        parsed = _parse_exif_datetime(text)
+        if parsed is not None:
+            return parsed
+    return None
 
 
 def max_bytes(limit_mb: int | None = None) -> int:
@@ -198,17 +235,19 @@ async def store(
     content_type: str,
     client: ImmichClient | None = None,
     album_id: str = "",
+    taken_at: datetime | None = None,
 ) -> dict:
     info = inspect_media(filename, content, content_type)
     payload = info.pop("content")
-    taken_at = now_shanghai()
+    # 回填旧照片时传入 EXIF 拍摄时间，正常上传则用当前时间
+    shot_at = taken_at or now_shanghai()
     if client is not None and client.configured:
         try:
             asset = await client.upload_asset(
                 f"{uuid.uuid4().hex}.{info['ext']}",
                 payload,
                 info["mime_type"],
-                taken_at,
+                shot_at,
                 album_id=album_id,
             )
             return {
@@ -216,7 +255,7 @@ async def store(
                 "storage_kind": "immich",
                 "immich_asset_id": asset["id"],
                 "local_path": None,
-                "taken_at": asset.get("taken_at") or taken_at,
+                "taken_at": asset.get("taken_at") or shot_at,
                 "city": asset.get("city"),
                 "place": asset.get("place"),
                 "latitude": asset.get("latitude"),
@@ -233,7 +272,7 @@ async def store(
         "storage_kind": "local",
         "immich_asset_id": None,
         "local_path": str(target),
-        "taken_at": taken_at,
+        "taken_at": shot_at,
         "city": None,
         "place": None,
         "latitude": None,

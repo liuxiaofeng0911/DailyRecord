@@ -16,6 +16,7 @@ export const authApi = {
 export const entryApi = {
   list: (payload) => Post('/entry/list', payload),
   get: (date) => Post('/entry/get', { date }),
+  draft: (date) => Post('/entry/draft', { date }),
   save: (payload) => Post('/entry/save', payload),
   remove: (entryDate) => Post('/entry/delete', { entryDate }),
   calendar: (payload) => Post('/entry/calendar', payload),
@@ -24,6 +25,9 @@ export const entryApi = {
 
 export const photoApi = {
   upload: (formData, config) => Upload('/photo/upload', formData, config),
+  batchImport: (formData, config) => Upload('/photo/import/batch', formData, config),
+  undated: () => Post('/photo/import/undated'),
+  assignDates: (payload) => Post('/photo/import/assign', payload),
   list: (payload) => Post('/photo/list', payload),
   update: (payload) => Post('/photo/update', payload),
   remove: (id) => Post('/photo/delete', { id }),
@@ -61,6 +65,8 @@ export const exportApi = {
 
 export const searchApi = {
   run: (payload) => Post('/search', payload),
+  embeddingStatus: () => Post('/search/embedding/status'),
+  embeddingRebuild: () => Post('/search/embedding/rebuild'),
 }
 
 export const systemApi = {

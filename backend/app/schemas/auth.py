@@ -58,6 +58,8 @@ class SiteSettings(CamelModel):
     upload_max_mb: int = 200
     trash_keep_days: int = 30
     ai_enabled: bool = False
+    # pgvector + AI 可用时前端才展示「语义检索」开关
+    semantic_enabled: bool = False
 
 
 class MeData(CamelModel):

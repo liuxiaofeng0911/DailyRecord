@@ -10,6 +10,9 @@
         <a-tooltip title="按日期范围给照片和视频补生成描述与关键词，结果写入照片注释，不修改正文">
           <a-button @click="openBackfill">AI 补注释</a-button>
         </a-tooltip>
+        <a-tooltip title="批量选择旧照片，按拍摄时间自动归到当天；读不到时间的可批量指定日期并自动补注释">
+          <a-button @click="backfillOpen = true">回填旧照片</a-button>
+        </a-tooltip>
         <a-tooltip title="跳到今天页，继续记录今天">
           <a-button type="primary" @click="$router.push('/Main/Today')">记今天</a-button>
         </a-tooltip>
@@ -126,6 +129,7 @@
     </div>
 
     <HistoryDrawer v-model:open="historyOpen" :date="historyDate" />
+    <BackfillDrawer v-model:open="backfillOpen" @changed="run(false)" />
 
     <a-modal
       v-model:open="aiOpen"
@@ -177,6 +181,7 @@ import { message } from 'antdv-next'
 
 import { entryApi, photoApi } from '@/api/api'
 import AppIcon from '@/components/AppIcon.vue'
+import BackfillDrawer from '@/components/BackfillDrawer.vue'
 import HistoryDrawer from '@/components/HistoryDrawer.vue'
 import RefreshButton from '@/components/RefreshButton.vue'
 import { resolveMoodIcon, resolveTagIcon } from '@/store/icon'
@@ -196,6 +201,7 @@ const pageSize = ref(20)
 const renderedVersion = ref(-1)
 const historyOpen = ref(false)
 const historyDate = ref('')
+const backfillOpen = ref(false)
 
 const filters = reactive({
   mood: route.query.mood || undefined,

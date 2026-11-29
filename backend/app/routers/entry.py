@@ -1,5 +1,5 @@
 import logging
-from datetime import date
+from datetime import date, datetime, time
 
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy import String, cast, func, or_, select
@@ -15,6 +15,7 @@ from ..deps import UserContext, get_current_user
 from ..models import ChangeLog, DailyEntry, Photo, Tag
 from ..schemas.entry import (
     EntryDeleteRequest,
+    EntryDraftOut,
     EntryGetRequest,
     EntryHistoryRequest,
     EntryListRequest,
@@ -24,7 +25,7 @@ from ..schemas.entry import (
     TagOut,
 )
 from ..schemas.stats import CalendarRequest
-from ..services import audit, stats_service
+from ..services import audit, embedding, site_config, stats_service
 from ..services.entry_service import (
     active_photos,
     attach_photos,
@@ -32,6 +33,7 @@ from ..services.entry_service import (
     normalize_tags,
     resolve_tags,
 )
+from ..services.ollama import OllamaError, draft_day
 from ..services.timeutil import now_shanghai, today_shanghai
 
 logger = logging.getLogger(__name__)
@@ -194,6 +196,54 @@ def get_entry(
     return ok(_serialize(entry) if entry else None)
 
 
+def _draft_material(photo: Photo) -> str:
+    """单张素材的草稿输入：时间/地点 + 注释 + 关键词。"""
+    label = "视频" if photo.media_type == "VIDEO" else "照片"
+    head = photo.taken_at.strftime("%H:%M") if photo.taken_at else ""
+    meta = "，".join(item for item in (head, photo.city or "") if item)
+    prefix = f"{label}（{meta}）" if meta else label
+    line = f"{prefix}：{photo.caption or '无描述'}"
+    if photo.ai_keywords:
+        line += f"｜关键词：{'、'.join(str(word) for word in photo.ai_keywords)}"
+    return line
+
+
+@router.post("/draft")
+async def entry_draft(
+    payload: EntryGetRequest,
+    db: Session = Depends(get_db),
+    user: UserContext = Depends(get_current_user),
+):
+    """把当天照片注释汇总成 2-4 句草稿：只返回文本，由用户改完再点保存。"""
+    if not site_config.ai_enabled(db):
+        raise ApiError(codes.AI_DISABLED, "AI 能力未开启，请先在系统配置里打开 AI 总开关")
+    start = datetime.combine(payload.date, time.min)
+    end = datetime.combine(payload.date, time.max)
+    rows = db.scalars(
+        select(Photo)
+        .where(
+            Photo.user_id == user.id,
+            Photo.deleted_at.is_(None),
+            Photo.taken_at.is_not(None),
+            Photo.taken_at >= start,
+            Photo.taken_at <= end,
+        )
+        .order_by(Photo.taken_at)
+    ).all()
+    photos = [row for row in rows if (row.caption or "").strip() or row.ai_keywords]
+    if not photos:
+        raise ApiError(
+            codes.BAD_REQUEST, "这一天还没有照片注释，先上传照片并开启 AI 注释再生成草稿"
+        )
+
+    material = "\n".join(_draft_material(photo) for photo in photos)
+    try:
+        draft = await draft_day(payload.date.strftime("%Y年%m月%d日"), material)
+    except OllamaError as exc:
+        raise ApiError(codes.AI_UNAVAILABLE, f"AI 生成草稿失败：{exc}") from exc
+    return ok(EntryDraftOut(draft=draft.strip()[:1000], photo_count=len(photos)))
+
+
 @router.post("/save")
 def save_entry(
     payload: EntrySaveRequest,
@@ -264,6 +314,7 @@ def save_entry(
             request=request,
         )
     db.commit()
+    embedding.enqueue([entry.id])
     return ok(_serialize(_load_by_id(db, user.id, entry.id), changed_fields))
 
 
@@ -318,6 +369,7 @@ def delete_entry(
     for photo in photos:
         photo.entry_id = None
         photo.is_cover = False
+    embedding.delete_for_entry(db, entry.id)
     db.delete(entry)
     db.commit()
     return ok(None)

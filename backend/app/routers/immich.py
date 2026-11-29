@@ -18,7 +18,6 @@ from ..schemas.entry import PhotoOut
 from ..schemas.photo import ImmichImportRequest, ImmichStatusOut
 from ..services import ai_caption, credential_service, site_config
 from ..services.immich import ImmichError
-from ..services.timeutil import now_shanghai
 
 logger = logging.getLogger(__name__)
 
@@ -228,6 +227,11 @@ async def import_assets(
             continue
         media_type = "VIDEO" if item["type"] == "VIDEO" else "IMAGE"
         caption = item["description"] or ""
+        # 资产缺少拍摄时间时按导入日期落 00:00 并标记「时间未知」，不伪装成导入时刻
+        shot_at = item["taken_at"]
+        time_unknown = shot_at is None
+        if shot_at is None:
+            shot_at = datetime.combine(payload.date, time.min)
         photo = Photo(
             user_id=user.id,
             entry_id=entry.id if entry else None,
@@ -236,7 +240,8 @@ async def import_assets(
             mime_type=item["mime_type"],
             media_type=media_type,
             origin="import",
-            taken_at=item["taken_at"] or now_shanghai(),
+            taken_at=shot_at,
+            time_unknown=time_unknown,
             caption=caption[:1000],
             caption_source="immich" if caption else "none",
             ai_state="pending" if ai_pending and not caption else "disabled",

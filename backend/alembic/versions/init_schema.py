@@ -48,10 +48,25 @@ def _align_legacy_columns(bind) -> None:
                 )
 
 
+def _vector_ready(bind) -> bool:
+    """语义检索依赖 pgvector；扩展不可用时跳过向量表，其余功能照常。"""
+    if bind.dialect.name != "postgresql":
+        return False
+    try:
+        bind.execute(sa.text("CREATE EXTENSION IF NOT EXISTS vector"))
+        return True
+    except Exception:  # noqa: BLE001 - 缺少扩展时降级为纯关键词检索
+        return False
+
+
 def upgrade() -> None:
     bind = op.get_bind()
+    ready = _vector_ready(bind)
+    tables = list(Base.metadata.sorted_tables)
+    if not ready:
+        tables = [table for table in tables if table.name != "entry_embedding"]
     # 一次性创建全部表（含 BigTrans 系统表与扩展字段），再写入种子数据
-    Base.metadata.create_all(bind=bind)
+    Base.metadata.create_all(bind=bind, tables=tables)
     _align_legacy_columns(bind)
     with Session(bind=bind) as session:
         ensure_seed_data(session)
