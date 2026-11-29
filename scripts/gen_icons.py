@@ -2,6 +2,7 @@
 
 处理方式：
 - 按最长边补成正方形，背景取素材四角颜色的均值，不拉伸画面；
+- 正方形外再留 5% 内边距，避免素材（卡片与投影）贴边被系统遮罩切掉；
 - 输出 icon-192 / icon-512 / icon-maskable-512 / apple-touch-icon-180；
 - maskable 版把画面缩到 78% 安全区，避免 Android 圆形遮罩切掉卡片。
 
@@ -21,6 +22,8 @@ DEFAULT_SOURCE = ROOT / "scripts" / "assets" / "app-icon.png"
 OUT = ROOT / "frontend" / "public" / "icons"
 MASTER = 1024
 SAFE_RATIO = 0.78
+# 素材四周留白比例：源图内容几乎贴边（下边距 0px），直接输出会被系统圆角遮罩切到卡片
+PAD_RATIO = 0.05
 
 
 def corner_background(image: Image.Image) -> tuple[int, int, int]:
@@ -31,7 +34,8 @@ def corner_background(image: Image.Image) -> tuple[int, int, int]:
 
 
 def to_square(image: Image.Image, background: tuple[int, int, int]) -> Image.Image:
-    side = max(image.size)
+    inner = max(image.size)
+    side = round(inner * (1 + 2 * PAD_RATIO))
     canvas = Image.new("RGB", (side, side), background)
     canvas.paste(image, ((side - image.width) // 2, (side - image.height) // 2))
     return canvas
