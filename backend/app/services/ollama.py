@@ -165,14 +165,16 @@ async def draft_day(day_label: str, material: str) -> str:
     return await generate(settings.ollama_text_model, prompt)
 
 
-async def summarize_period(label: str, material: str) -> str:
+def summarize_period(label: str, material: str) -> str:
+    """周/月/年回顾：同步生成三段式 Markdown，供回顾页直接调用。"""
     prompt = (
         f"你是生活记录助手。下面是 {label} 的每日记录与照片描述。"
         "请只基于这些内容，用中文输出 Markdown，结构如下：\n"
         "## 这段时间的三句话\n用三句话概括这段时间的生活。\n"
         "## 值得记住的片段\n列出 3 到 5 条，每条不超过 30 字。\n"
         "## 一句话回顾\n写一句温和、具体的总结。\n"
-        "不要编造没有出现的事件，不要使用夸张的抒情。\n\n"
+        "不要编造没有出现的事件，不要使用夸张的抒情；"
+        "素材可能只保留了部分日期，没写到的日子不要补写。\n\n"
         f"素材：\n{material[:12000]}"
     )
-    return await generate(settings.ollama_text_model, prompt)
+    return generate_sync(settings.ollama_text_model, prompt, timeout=180.0)

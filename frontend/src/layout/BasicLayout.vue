@@ -174,6 +174,14 @@ const helpSections = [
     ],
   },
   {
+    title: '回顾',
+    items: [
+      '按周、月、年汇总这段时间的记录，打开页面即生成，记录变化后会自动重新生成。',
+      'AI 总开关开启时由模型写成三段式回顾；关闭或模型不可用时按记录事实生成摘要。',
+      '「重新生成」会覆盖当前周期已缓存的回顾；常用标签可点选跳到搜索页。',
+    ],
+  },
+  {
     title: '统计',
     items: [
       '查看记录天数、照片数量、连续记录天数与年度热力图。',
@@ -219,6 +227,7 @@ const FALLBACK_MENUS = [
   { id: 'f6', name: '搜索', path: '/Main/Search', icon: 'lucide:search', children: [] },
   { id: 'f8', name: '地图', path: '/Main/Map', icon: 'lucide:map', children: [] },
   { id: 'f9', name: '事件', path: '/Main/Events', icon: 'lucide:sparkles', children: [] },
+  { id: 'f10', name: '回顾', path: '/Main/Review', icon: 'lucide:notebook-pen', children: [] },
   { id: 'f3', name: '统计', path: '/Main/Stats', icon: 'lucide:chart-column', children: [] },
   { id: 'f5', name: '共享', path: '/Main/Share', icon: 'lucide:share-2', children: [] },
   {

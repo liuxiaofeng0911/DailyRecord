@@ -121,6 +121,7 @@ from .routers import (  # noqa: E402
     photo,
     search,
     stats,
+    summary,
     system,
     tag,
 )
@@ -134,6 +135,7 @@ app.include_router(immich.router)
 app.include_router(person.router)
 app.include_router(map.router)
 app.include_router(event.router)
+app.include_router(summary.router)
 app.include_router(export.router)
 app.include_router(search.router)
 app.include_router(system.router)

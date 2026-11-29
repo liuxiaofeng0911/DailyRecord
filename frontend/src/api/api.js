@@ -72,6 +72,10 @@ export const eventApi = {
   list: (payload) => Post('/event/list', payload),
 }
 
+export const summaryApi = {
+  get: (payload) => Post('/summary/get', payload),
+}
+
 export const tagApi = {
   list: () => Post('/tag/list'),
   suggest: () => Post('/tag/suggest'),

@@ -58,6 +58,12 @@ const routes = [
         meta: { title: '事件' },
       },
       {
+        path: 'Review',
+        name: 'Review',
+        component: () => import('@/views/Main/Review/index.vue'),
+        meta: { title: '回顾' },
+      },
+      {
         path: 'Stats',
         name: 'Stats',
         component: () => import('@/views/Main/Stats/index.vue'),
