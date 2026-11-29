@@ -52,8 +52,8 @@ class Settings(BaseSettings):
     ai_enabled: bool = False
     ollama_url: str = "http://ollama:11434"
     ollama_vlm_model: str = "qwen3-vl:2b"
-    # 预留：仅 services/ollama.py#summarize_period（月度摘要未接入）使用
-    ollama_text_model: str = "qwen2.5:7b"
+    # 文本模型：Today 页生成草稿使用，默认复用已拉取的视觉模型，避免再占一份显存
+    ollama_text_model: str = "qwen3-vl:2b"
 
     max_upload_mb: int = 200
     cors_origins: str = "http://localhost:5173,http://localhost:8080"

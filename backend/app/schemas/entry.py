@@ -67,6 +67,11 @@ class EntrySaveRequest(CamelModel):
     version: int | None = None
 
 
+class EntryDraftOut(CamelModel):
+    draft: str
+    photo_count: int = 0
+
+
 class EntryDeleteRequest(CamelModel):
     entry_date: date
 

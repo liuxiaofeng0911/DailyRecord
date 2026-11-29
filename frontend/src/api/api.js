@@ -16,6 +16,7 @@ export const authApi = {
 export const entryApi = {
   list: (payload) => Post('/entry/list', payload),
   get: (date) => Post('/entry/get', { date }),
+  draft: (date) => Post('/entry/draft', { date }),
   save: (payload) => Post('/entry/save', payload),
   remove: (entryDate) => Post('/entry/delete', { entryDate }),
   calendar: (payload) => Post('/entry/calendar', payload),

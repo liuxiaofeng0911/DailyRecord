@@ -36,6 +36,16 @@
             :maxlength="5000"
             show-count
           />
+          <div class="note-actions">
+            <a-tooltip :title="draftHint">
+              <a-button size="small" :loading="draftLoading" :disabled="!aiEnabled" @click="generateDraft">
+                AI 生成今日草稿
+              </a-button>
+            </a-tooltip>
+            <span class="muted draft-tip">
+              草稿只是开头：填入文本框后可随意删改，改完再点「保存」，不会自动写库。
+            </span>
+          </div>
         </section>
 
         <section class="surface meta-card">
@@ -304,6 +314,7 @@ const lastUpdated = ref(null)
 const historyOpen = ref(false)
 const trashOpen = ref(false)
 const trashCount = ref(0)
+const draftLoading = ref(false)
 const tagOptions = ref([])
 const recentTags = ref([])
 const moodSearch = ref('')
@@ -320,6 +331,12 @@ const mobile = computed(() => store.state.app.mobile)
 const uploadMaxMb = computed(() => store.state.auth.settings?.uploadMaxMb || 200)
 const trashKeepDays = computed(() => store.state.auth.settings?.trashKeepDays || 30)
 const aiCaption = computed(() => store.state.auth.userInfo?.aiCaptionEnabled !== false)
+const aiEnabled = computed(() => Boolean(store.state.auth.settings?.aiEnabled))
+const draftHint = computed(() =>
+  aiEnabled.value
+    ? '把当天照片的 AI 注释汇总成 2-4 句话填进文本框；你改完再点保存，原正文不会被自动覆盖'
+    : 'AI 总开关未开启，开启后才能用照片注释生成草稿',
+)
 const aiCaptionHint = computed(() =>
   aiCaption.value
     ? '开启后，上传的照片和视频会自动生成一句描述与关键词，在照片下方折叠展示，不写入正文；由本地 AI 模型处理，可能较慢'
@@ -482,6 +499,42 @@ function bumpVersions() {
 function onTrashChanged() {
   bumpVersions()
   load()
+}
+
+async function generateDraft() {
+  if (!aiEnabled.value) {
+    message.warning('AI 总开关未开启，开启后才能生成草稿')
+    return
+  }
+  draftLoading.value = true
+  try {
+    const data = await entryApi.draft(date.value)
+    const draft = (data.draft || '').trim()
+    if (!draft) {
+      message.info('AI 没有返回可用草稿，稍后再试')
+      return
+    }
+    if (note.value.trim()) {
+      Modal.confirm({
+        title: '正文已有内容',
+        content: '草稿会追加到正文末尾，你可以再删改；不会自动保存。',
+        okText: '追加草稿',
+        cancelText: '取消',
+        okButtonProps: { title: '把草稿追加到正文末尾' },
+        cancelButtonProps: { title: '取消并保留原正文' },
+        onOk: () => {
+          note.value = `${note.value.trimEnd()}\n\n${draft}`
+        },
+      })
+      return
+    }
+    note.value = draft
+    message.success(`已根据 ${data.photoCount || 0} 条照片注释生成草稿，改完记得保存`)
+  } catch {
+    // 失败提示由 axios 拦截器统一展示
+  } finally {
+    draftLoading.value = false
+  }
 }
 
 function manualRefresh() {
@@ -813,6 +866,19 @@ onBeforeUnmount(() => {
   resize: none;
 }
 
+.note-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+.draft-tip {
+  font-size: 12px;
+  line-height: 1.6;
+}
+
 .meta-card {
   display: flex;
   gap: 20px;
@@ -941,6 +1007,12 @@ onBeforeUnmount(() => {
   .ai-toggle {
     padding: 0 2px;
     font-size: 12px;
+  }
+
+  .note-actions {
+    :deep(.ant-btn) {
+      width: 100%;
+    }
   }
 }
 
