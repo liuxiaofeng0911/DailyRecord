@@ -16,7 +16,7 @@ from ..deps import UserContext, get_current_user
 from ..models import ComUser, DailyEntry, Photo
 from ..schemas.entry import PhotoOut
 from ..schemas.photo import ImmichImportRequest, ImmichStatusOut
-from ..services import ai_caption, credential_service, site_config
+from ..services import ai_caption, credential_service, person_service, site_config
 from ..services.immich import ImmichError
 
 logger = logging.getLogger(__name__)
@@ -220,6 +220,7 @@ async def import_assets(
     ).first()
 
     created: list[Photo] = []
+    created_people: list[list[dict]] = []
     entity = db.get(ComUser, user.id)
     ai_pending = site_config.ai_enabled(db) and entity is not None and entity.ai_caption_enabled
     for item in items:
@@ -254,9 +255,15 @@ async def import_assets(
         )
         db.add(photo)
         created.append(photo)
+        created_people.append(item.get("people") or [])
         existing.add(item["id"])
 
     db.flush()
+    # 照片库已返回人脸结果时直接建立人物关联，避免再等到手动同步
+    existing_persons = person_service.person_index(db, user.id)
+    for photo, people in zip(created, created_people):
+        if people:
+            person_service.link_people(db, user.id, photo, people, existing_persons)
     if entry is not None and created:
         has_cover = db.scalars(
             select(Photo).where(Photo.entry_id == entry.id, Photo.is_cover.is_(True))

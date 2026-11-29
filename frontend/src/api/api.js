@@ -49,6 +49,14 @@ export const immichApi = {
   import: (payload) => Post('/immich/import', payload),
 }
 
+export const personApi = {
+  list: () => Post('/person/list'),
+  sync: () => Post('/person/sync'),
+  entries: (personId, limit = 200) => Post('/person/entries', { personId, limit }),
+  rename: (personId, name) => Post('/person/rename', { personId, name }),
+  thumbnail: (personId) => `/api/person/thumbnail/${personId}`,
+}
+
 export const statsApi = {
   overview: (year) => Post('/stats/overview', { year }),
 }

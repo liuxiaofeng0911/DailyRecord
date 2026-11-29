@@ -30,7 +30,9 @@ async def generate(model: str, prompt: str, images: list[bytes] | None = None) -
         payload["images"] = [base64.b64encode(image).decode("ascii") for image in images]
 
     try:
-        async with httpx.AsyncClient(base_url=settings.ollama_url.rstrip("/"), timeout=300) as client:
+        async with httpx.AsyncClient(
+            base_url=settings.ollama_url.rstrip("/"), timeout=300, trust_env=False
+        ) as client:
             response = await client.post("/api/generate", json=payload)
             response.raise_for_status()
             data = response.json()

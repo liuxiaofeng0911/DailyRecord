@@ -1,7 +1,7 @@
 from .entry import DailyEntry, EntryEmbedding, Tag, entry_tag
 from .immich import ImmichCredential
 from .ops import ChangeLog, InviteCode, JobRun, LoginLog, UserSession
-from .photo import Photo
+from .photo import ImmichPerson, Photo, photo_person
 from .summary import DailySummary
 from .system import (
     ComUser,
@@ -25,6 +25,7 @@ __all__ = [
     "EntryEmbedding",
     "GeneralCode",
     "ImmichCredential",
+    "ImmichPerson",
     "InviteCode",
     "JobRun",
     "LoginLog",
@@ -41,4 +42,5 @@ __all__ = [
     "UserRole",
     "UserSession",
     "entry_tag",
+    "photo_person",
 ]

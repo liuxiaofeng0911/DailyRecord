@@ -43,7 +43,7 @@ def _extract_token(request: Request) -> str:
     token = header.strip()
     if token.lower().startswith("bearer "):
         token = token[7:].strip()
-    if not token and request.url.path.startswith(("/photo", "/immich")):
+    if not token and request.url.path.startswith(("/photo", "/immich", "/person", "/map")):
         token = request.cookies.get(COOKIE_NAME, "")
     return token
 

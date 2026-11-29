@@ -142,6 +142,14 @@ const helpSections = [
     ],
   },
   {
+    title: '人物',
+    items: [
+      '复用照片库（Immich）已识别的人脸，按人回看一起出现过的日子。',
+      '点「同步人脸」把新照片与人物关联起来；人名可直接改，改完只影响本应用。',
+      '点人物卡片下方某一天可直达当天记录；没有已记录照片的人物会标注提示。',
+    ],
+  },
+  {
     title: '搜索',
     items: [
       '按关键词搜索正文、照片 AI 描述与关键词，结果按天卡片展示，点开直达当天。',
@@ -191,6 +199,7 @@ const selectedKeys = computed(() => {
 const FALLBACK_MENUS = [
   { id: 'f1', name: '今天', path: '/Main/Today', icon: 'lucide:calendar-heart', children: [] },
   { id: 'f2', name: '时间线', path: '/Main/Timeline', icon: 'lucide:history', children: [] },
+  { id: 'f7', name: '人物', path: '/Main/Person', icon: 'lucide:users-round', children: [] },
   { id: 'f6', name: '搜索', path: '/Main/Search', icon: 'lucide:search', children: [] },
   { id: 'f3', name: '统计', path: '/Main/Stats', icon: 'lucide:chart-column', children: [] },
   { id: 'f5', name: '共享', path: '/Main/Share', icon: 'lucide:share-2', children: [] },

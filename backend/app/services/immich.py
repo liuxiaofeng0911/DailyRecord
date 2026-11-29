@@ -29,6 +29,8 @@ class ImmichClient:
             base_url=self.base_url,
             headers={"x-api-key": self.api_key, "accept": "application/json"},
             timeout=httpx.Timeout(60.0, connect=5.0),
+            # 照片库与 Ollama 一样属于内网服务，不走宿主机系统代理（NAS/家庭网络常见代理配置）
+            trust_env=False,
         )
 
     async def _request(self, method: str, path: str, **kwargs: Any) -> Any:
@@ -62,10 +64,43 @@ class ImmichClient:
             "size": min(size, 1000),
             "page": 1,
             "withExif": True,
+            "withPeople": True,
         }
         data = await self._request("POST", "/api/search/metadata", json=payload)
         items = (data.get("assets") or {}).get("items") or []
         return [self._normalize(item) for item in items]
+
+    async def list_people(
+        self, page: int = 1, size: int = 100, with_hidden: bool = False
+    ) -> dict:
+        """Immich 人物分页列表：{people, hasNextPage, total, hidden}。"""
+        params = {"page": max(page, 1), "size": min(max(size, 1), 1000)}
+        if with_hidden:
+            params["withHidden"] = "true"
+        data = await self._request("GET", "/api/people", params=params)
+        if not isinstance(data, dict):
+            return {"people": [], "hasNextPage": False, "total": 0, "hidden": 0}
+        people = [
+            self._normalize_person(item)
+            for item in (data.get("people") or [])
+            if isinstance(item, dict) and item.get("id")
+        ]
+        return {
+            "people": [item for item in people if item["id"]],
+            "hasNextPage": bool(data.get("hasNextPage")),
+            "total": int(data.get("total") or 0),
+            "hidden": int(data.get("hidden") or 0),
+        }
+
+    async def person_thumbnail(self, person_id: str) -> tuple[bytes, str]:
+        async with self._client() as client:
+            response = await client.get(f"/api/people/{person_id}/thumbnail")
+        if response.status_code >= 400:
+            raise ImmichError(f"获取人物头像失败: {response.status_code}")
+        return response.content, response.headers.get("content-type", "image/jpeg")
+
+    async def update_person_name(self, person_id: str, name: str) -> None:
+        await self._request("PUT", f"/api/people/{person_id}", json={"name": name})
 
     async def get_asset(self, asset_id: str) -> dict:
         return self._normalize(await self._request("GET", f"/api/assets/{asset_id}"))
@@ -130,7 +165,9 @@ class ImmichClient:
     async def login(self, email: str, password: str) -> dict:
         """用账号密码换取 Immich access token（仅开通阶段在内存中使用）。"""
         url = f"{self.base_url}/api/auth/login"
-        async with httpx.AsyncClient(timeout=httpx.Timeout(30.0, connect=5.0)) as client:
+        async with httpx.AsyncClient(
+            timeout=httpx.Timeout(30.0, connect=5.0), trust_env=False
+        ) as client:
             response = await client.post(url, json={"email": email, "password": password})
         if response.status_code >= 400:
             raise ImmichError(f"Immich 登录失败: {response.status_code}")
@@ -141,7 +178,9 @@ class ImmichClient:
     ) -> str:
         url = f"{self.base_url}/api/api-keys"
         headers = {"Authorization": f"Bearer {access_token}", "accept": "application/json"}
-        async with httpx.AsyncClient(timeout=httpx.Timeout(30.0, connect=5.0)) as client:
+        async with httpx.AsyncClient(
+            timeout=httpx.Timeout(30.0, connect=5.0), trust_env=False
+        ) as client:
             response = await client.post(
                 url, headers=headers, json={"name": name, "permissions": permissions}
             )
@@ -225,6 +264,14 @@ class ImmichClient:
         }
 
     @staticmethod
+    def _normalize_person(item: dict) -> dict:
+        return {
+            "id": str(item.get("id") or ""),
+            "name": str(item.get("name") or "").strip()[:64],
+            "hidden": bool(item.get("isHidden")),
+        }
+
+    @staticmethod
     def _normalize(item: dict) -> dict:
         exif = item.get("exifInfo") or {}
         raw_taken = (
@@ -239,6 +286,11 @@ class ImmichClient:
                 taken_at = to_shanghai(parsed)
             except ValueError:
                 taken_at = None
+        people = [
+            ImmichClient._normalize_person(person)
+            for person in (item.get("people") or [])
+            if isinstance(person, dict) and person.get("id")
+        ]
         return {
             "id": item.get("id") or "",
             "type": item.get("type", "IMAGE"),
@@ -246,5 +298,6 @@ class ImmichClient:
             "taken_at": taken_at,
             "description": item.get("description") or "",
             "original_file_name": item.get("originalFileName") or "",
+            "people": people,
             **ImmichClient._normalize_geo(exif),
         }
