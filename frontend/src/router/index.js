@@ -34,10 +34,28 @@ const routes = [
         meta: { title: '时间线' },
       },
       {
+        path: 'Person',
+        name: 'Person',
+        component: () => import('@/views/Main/Person/index.vue'),
+        meta: { title: '人物' },
+      },
+      {
         path: 'Search',
         name: 'Search',
         component: () => import('@/views/Main/Search/index.vue'),
         meta: { title: '搜索' },
+      },
+      {
+        path: 'Map',
+        name: 'Map',
+        component: () => import('@/views/Main/Map/index.vue'),
+        meta: { title: '地图' },
+      },
+      {
+        path: 'Events',
+        name: 'Events',
+        component: () => import('@/views/Main/Events/index.vue'),
+        meta: { title: '事件' },
       },
       {
         path: 'Stats',

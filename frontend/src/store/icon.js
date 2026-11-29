@@ -6,6 +6,10 @@
 export const NAV_ICONS = {
   '/Main/Today': 'lucide:calendar-heart',
   '/Main/Timeline': 'lucide:history',
+  '/Main/Person': 'lucide:users-round',
+  '/Main/Map': 'lucide:map',
+  '/Main/Events': 'lucide:sparkles',
+  '/Main/Search': 'lucide:search',
   '/Main/Stats': 'lucide:chart-column',
   '/Main/Share': 'lucide:share-2',
   '/System/Account': 'lucide:user-round',

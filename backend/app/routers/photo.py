@@ -25,6 +25,7 @@ from ..schemas.photo import (
     PhotoDescribeRequest,
     PhotoIdsRequest,
     PhotoListRequest,
+    PhotoLocationRequest,
     PhotoUpdateRequest,
     TrashListRequest,
     UploadError,
@@ -375,6 +376,38 @@ def list_photos(
     page_size = min(max(payload.page_size, 1), 200)
     rows = db.scalars(stmt.limit(page_size)).all()
     return ok([PhotoOut.model_validate(row) for row in rows])
+
+
+@router.post("/location")
+def photo_location(
+    payload: PhotoLocationRequest,
+    db: Session = Depends(get_db),
+    user: UserContext = Depends(get_current_user),
+):
+    """照片详细位置：只对照片本人下发坐标；共享/他人照片只回城市与提示。"""
+    photo = db.scalars(
+        select(Photo).where(Photo.id == int(payload.id), Photo.deleted_at.is_(None))
+    ).first()
+    if photo is None or not _can_read_photo(db, user, photo):
+        raise not_found("照片不存在")
+    own = photo.user_id == user.id
+    entry = _photo_entry(db, photo)
+    day = photo.taken_at.date() if photo.taken_at else (entry.entry_date if entry else None)
+    return ok(
+        {
+            "id": str(photo.id),
+            "canView": own,
+            "latitude": float(photo.latitude) if own and photo.latitude is not None else None,
+            "longitude": float(photo.longitude) if own and photo.longitude is not None else None,
+            "city": photo.city,
+            "place": photo.place,
+            "geoState": photo.geo_state,
+            "takenAt": photo.taken_at.strftime("%Y-%m-%d %H:%M:%S") if photo.taken_at else None,
+            "date": day.isoformat() if day else None,
+            "entryId": str(entry.id) if entry else None,
+            "message": "" if own else "位置仅照片本人可见",
+        }
+    )
 
 
 def _can_read_photo(db: Session, user: UserContext, photo: Photo) -> bool:

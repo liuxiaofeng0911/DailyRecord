@@ -49,7 +49,7 @@
             </button>
           </a-tooltip>
           <ThemeSelect />
-          <a-dropdown :menu="userMenu" trigger="click">
+          <a-dropdown :menu="userMenu" :trigger="['click']">
             <button
               type="button"
               class="user-button"
@@ -142,6 +142,30 @@ const helpSections = [
     ],
   },
   {
+    title: '人物',
+    items: [
+      '复用照片库（Immich）已识别的人脸，按人回看一起出现过的日子。',
+      '点「同步人脸」把新照片与人物关联起来；人名可直接改，改完只影响本应用。',
+      '点人物卡片下方某一天可直达当天记录；没有已记录照片的人物会标注提示。',
+    ],
+  },
+  {
+    title: '地图',
+    items: [
+      '只显示带 GPS 坐标的本人照片，圆点大小代表当天照片数量，点击圆点可直达当天。',
+      '「按范围找照片」后在图上点选中心，调节半径即可看到这一带的照片；默认半径由所有者在系统设置里配置。',
+      '照片详情里的「位置」按钮可查看单张照片的详细位置，坐标仅本人可见。',
+    ],
+  },
+  {
+    title: '事件',
+    items: [
+      '把相邻几天、同一地点或相近地点的记录聚成一段事件，点击日期可直达当天。',
+      'AI 总开关开启时由模型归纳事件名与一句话说明；关闭时按地点与天数生成规则标题。',
+      '「重新归纳」会清掉当前范围的事件名缓存重新生成；聚类只读本人的记录。',
+    ],
+  },
+  {
     title: '搜索',
     items: [
       '按关键词搜索正文、照片 AI 描述与关键词，结果按天卡片展示，点开直达当天。',
@@ -191,7 +215,10 @@ const selectedKeys = computed(() => {
 const FALLBACK_MENUS = [
   { id: 'f1', name: '今天', path: '/Main/Today', icon: 'lucide:calendar-heart', children: [] },
   { id: 'f2', name: '时间线', path: '/Main/Timeline', icon: 'lucide:history', children: [] },
+  { id: 'f7', name: '人物', path: '/Main/Person', icon: 'lucide:users-round', children: [] },
   { id: 'f6', name: '搜索', path: '/Main/Search', icon: 'lucide:search', children: [] },
+  { id: 'f8', name: '地图', path: '/Main/Map', icon: 'lucide:map', children: [] },
+  { id: 'f9', name: '事件', path: '/Main/Events', icon: 'lucide:sparkles', children: [] },
   { id: 'f3', name: '统计', path: '/Main/Stats', icon: 'lucide:chart-column', children: [] },
   { id: 'f5', name: '共享', path: '/Main/Share', icon: 'lucide:share-2', children: [] },
   {

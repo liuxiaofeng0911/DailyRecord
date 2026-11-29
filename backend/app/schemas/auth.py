@@ -60,6 +60,8 @@ class SiteSettings(CamelModel):
     ai_enabled: bool = False
     # pgvector + AI 可用时前端才展示「语义检索」开关
     semantic_enabled: bool = False
+    # 地图「按范围找照片」的默认半径（公里），所有者可在系统设置修改
+    map_radius_km: int = 5
 
 
 class MeData(CamelModel):

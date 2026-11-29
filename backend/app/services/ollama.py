@@ -19,7 +19,7 @@ class OllamaError(RuntimeError):
     pass
 
 
-async def generate(model: str, prompt: str, images: list[bytes] | None = None) -> str:
+def _payload(model: str, prompt: str, images: list[bytes] | None = None) -> dict:
     payload: dict = {
         "model": model,
         "prompt": prompt,
@@ -28,10 +28,38 @@ async def generate(model: str, prompt: str, images: list[bytes] | None = None) -
     }
     if images:
         payload["images"] = [base64.b64encode(image).decode("ascii") for image in images]
+    return payload
+
+
+async def generate(model: str, prompt: str, images: list[bytes] | None = None) -> str:
+    payload = _payload(model, prompt, images)
 
     try:
-        async with httpx.AsyncClient(base_url=settings.ollama_url.rstrip("/"), timeout=300) as client:
+        async with httpx.AsyncClient(
+            base_url=settings.ollama_url.rstrip("/"), timeout=300, trust_env=False
+        ) as client:
             response = await client.post("/api/generate", json=payload)
+            response.raise_for_status()
+            data = response.json()
+    except httpx.HTTPError as exc:
+        raise OllamaError(f"调用 Ollama 失败: {exc}") from exc
+
+    text = (data.get("response") or "").strip()
+    if not text:
+        raise OllamaError("Ollama 返回了空内容")
+    return text
+
+
+def generate_sync(model: str, prompt: str, timeout: float = 90.0) -> str:
+    """同步版生成：给在线程池里执行的事件归纳用，避免阻塞事件循环。"""
+    payload = _payload(model, prompt)
+    try:
+        with httpx.Client(
+            base_url=settings.ollama_url.rstrip("/"),
+            timeout=httpx.Timeout(timeout, connect=5.0),
+            trust_env=False,
+        ) as client:
+            response = client.post("/api/generate", json=payload)
             response.raise_for_status()
             data = response.json()
     except httpx.HTTPError as exc:
@@ -91,6 +119,38 @@ async def merge_video_clip(frames: list[str], note_hint: str = "") -> tuple[str,
     if note_hint.strip():
         prompt += f"\n当天的文字记录是：{note_hint.strip()[:200]}。可以结合它，但不要照抄。"
     return _parse_result(await generate(settings.ollama_vlm_model, prompt))
+
+
+def _parse_event(text: str) -> tuple[str, str]:
+    """解析事件归纳 JSON；模型不按格式回答时退化为首行标题 + 剩余说明。"""
+    cleaned = FENCE.sub("", text).strip()
+    start, end = cleaned.find("{"), cleaned.rfind("}")
+    if start >= 0 and end > start:
+        try:
+            data = json.loads(cleaned[start : end + 1])
+        except json.JSONDecodeError:
+            data = None
+        if isinstance(data, dict):
+            title = str(data.get("title") or "").strip().strip("《》「」\"'")
+            summary = str(data.get("summary") or "").strip()
+            if title:
+                return title[:40], summary[:200]
+    lines = [line.strip() for line in cleaned.splitlines() if line.strip()]
+    title = lines[0].strip("《》「」\"'") if lines else "一段生活事件"
+    return title[:40], " ".join(lines[1:])[:200]
+
+
+def name_event(label: str, material: str) -> tuple[str, str]:
+    """把若干天聚成一段事件，返回（事件名，一句话说明）。同步实现，供事件页使用。"""
+    prompt = (
+        f"你是生活记录助手。下面是 {label} 的记录素材，请归纳成一个事件名和一句话说明。\n"
+        "只输出一个 JSON 对象，不要解释、不要代码块，格式：\n"
+        '{"title": "……", "summary": "……"}\n'
+        "title 用 4 到 12 个汉字，像事件名，不要带日期、书名号或引号；"
+        "summary 不超过 60 字，只使用素材里出现的信息，不编造人物与地点。\n\n"
+        f"素材：\n{material[:6000]}"
+    )
+    return _parse_event(generate_sync(settings.ollama_text_model, prompt))
 
 
 async def draft_day(day_label: str, material: str) -> str:

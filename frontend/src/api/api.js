@@ -39,6 +39,7 @@ export const photoApi = {
   trashPurge: (ids) => Post('/photo/trash/purge', { ids }),
   thumbnail: (id) => `/api/photo/thumbnail/${id}`,
   original: (id) => `/api/photo/original/${id}`,
+  location: (id) => Post('/photo/location', { id }),
 }
 
 export const immichApi = {
@@ -49,8 +50,26 @@ export const immichApi = {
   import: (payload) => Post('/immich/import', payload),
 }
 
+export const personApi = {
+  list: () => Post('/person/list'),
+  sync: () => Post('/person/sync'),
+  entries: (personId, limit = 200) => Post('/person/entries', { personId, limit }),
+  rename: (personId, name) => Post('/person/rename', { personId, name }),
+  thumbnail: (personId) => `/api/person/thumbnail/${personId}`,
+}
+
 export const statsApi = {
   overview: (year) => Post('/stats/overview', { year }),
+}
+
+export const mapApi = {
+  config: () => Post('/map/config'),
+  points: (payload = {}) => Post('/map/points', payload),
+  nearby: (payload) => Post('/map/nearby', payload),
+}
+
+export const eventApi = {
+  list: (payload) => Post('/event/list', payload),
 }
 
 export const tagApi = {
