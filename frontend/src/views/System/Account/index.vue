@@ -133,6 +133,14 @@
         <strong>导出数据</strong>
         <p class="muted export-hint">导出全部记录为 JSON 或 Markdown，便于备份与迁移。</p>
       </div>
+      <div class="export-options">
+        <a-tooltip title="照片的 AI 描述属于日记内容；把导出文件给别人时建议取消勾选">
+          <a-checkbox v-model:checked="exportCaptions">包含照片描述</a-checkbox>
+        </a-tooltip>
+        <a-tooltip title="照片库资产 ID 能定位照片库内部文件，默认不导出">
+          <a-checkbox v-model:checked="exportAssetIds">包含照片库资产 ID</a-checkbox>
+        </a-tooltip>
+      </div>
       <a-space>
         <a-button
           :loading="exporting === 'json'"
@@ -176,6 +184,8 @@ const trashOpen = ref(false)
 const sessions = ref([])
 const sessionLoading = ref(false)
 const exporting = ref('')
+const exportCaptions = ref(true)
+const exportAssetIds = ref(false)
 const tags = ref([])
 const tagLoading = ref(false)
 const photoStatus = ref({ enabled: false, available: false, message: '', provisionStatus: 'none' })
@@ -344,7 +354,11 @@ function revokeAll() {
 async function doExport(format) {
   exporting.value = format
   try {
-    const data = await exportApi.run({ format })
+    const data = await exportApi.run({
+      format,
+      includeCaptions: exportCaptions.value,
+      includeAssetIds: exportAssetIds.value,
+    })
     downloadText(data.filename, data.content, data.mimeType)
     message.success(`已导出 ${data.count} 条记录`)
   } finally {
@@ -377,6 +391,13 @@ onMounted(() => {
 .export-hint {
   margin: 6px 0 0;
   font-size: 12px;
+}
+
+.export-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-bottom: 12px;
 }
 
 .trash-hint {
