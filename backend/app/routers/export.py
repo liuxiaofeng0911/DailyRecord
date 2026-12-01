@@ -31,6 +31,21 @@ def _range(payload: ExportRequest) -> tuple[date, date]:
     return start, end
 
 
+def _photo_json(photo, include_captions: bool, include_asset_ids: bool) -> dict:
+    """按脱敏选项输出单张照片；资产 ID 与描述都可关闭。"""
+    item = {
+        "id": str(photo.id),
+        "mediaType": photo.media_type,
+        "takenAt": photo.taken_at.strftime("%Y-%m-%d %H:%M:%S") if photo.taken_at else None,
+        "timeUnknown": bool(photo.time_unknown),
+    }
+    if include_captions:
+        item["caption"] = photo.caption
+    if include_asset_ids:
+        item["immichAssetId"] = photo.immich_asset_id
+    return item
+
+
 @router.post("")
 def export_entries(
     payload: ExportRequest,
@@ -63,16 +78,7 @@ def export_entries(
                     "mood": entry.mood,
                     "tags": [tag.name for tag in entry.tags],
                     "photos": [
-                        {
-                            "id": str(photo.id),
-                            "mediaType": photo.media_type,
-                            "takenAt": photo.taken_at.strftime("%Y-%m-%d %H:%M:%S")
-                            if photo.taken_at
-                            else None,
-                            "timeUnknown": bool(photo.time_unknown),
-                            "caption": photo.caption,
-                            "immichAssetId": photo.immich_asset_id,
-                        }
+                        _photo_json(photo, payload.include_captions, payload.include_asset_ids)
                         for photo in active_photos(list(entry.photos))
                     ],
                 }
@@ -97,7 +103,9 @@ def export_entries(
                 lines.append(entry.note)
                 lines.append("")
             for photo in active_photos(list(entry.photos)):
-                caption = photo.caption or photo.media_type
+                caption = photo.media_type
+                if payload.include_captions and photo.caption:
+                    caption = photo.caption
                 time_note = "，时间未知" if photo.time_unknown else ""
                 lines.append(f"- {caption}（{photo.media_type}{time_note}）")
             lines.append("")

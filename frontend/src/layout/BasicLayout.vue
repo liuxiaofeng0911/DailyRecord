@@ -299,7 +299,7 @@ const mobileTabs = computed(() => {
 
 const userMenu = computed(() => {
   const items = []
-  // 手机端侧栏隐藏、底部 Tab 只放 4 个，其余菜单收进头像下拉，保证系统页可达
+  // 手机端侧栏隐藏、底部 Tab 最多 5 个，其余菜单收进头像下拉，保证系统页可达
   if (mobile.value) {
     const tabPaths = new Set(mobileTabs.value.map((item) => item.path))
     const menus = store.state.auth.menus.length ? store.state.auth.menus : FALLBACK_MENUS

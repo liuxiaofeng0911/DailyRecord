@@ -11,7 +11,7 @@ from ..common.result import ok
 from ..common.xss import guard as xss_guard
 from ..config import settings
 from ..db import get_db
-from ..deps import COOKIE_NAME, COOKIE_PATH, UserContext, get_current_user
+from ..deps import COOKIE_NAME, COOKIE_PATH, UserContext, get_current_user, set_auth_cookie
 from ..models import ComUser, Role, Switch, UserOrg, UserRole, UserSession
 from ..schemas.auth import (
     AiCaptionRequest,
@@ -67,16 +67,8 @@ def _wait_text(seconds: int) -> str:
     return f"{rest} 秒"
 
 
-def _set_cookie(response: Response, token: str) -> None:
-    response.set_cookie(
-        COOKIE_NAME,
-        token,
-        max_age=settings.jwt_expire_minutes * 60,
-        httponly=True,
-        secure=settings.env == "prod",
-        samesite="lax",
-        path=COOKIE_PATH,
-    )
+def _set_cookie(request: Request, response: Response, token: str) -> None:
+    set_auth_cookie(request, response, token)
 
 
 def _clear_cookie(response: Response) -> None:
@@ -221,8 +213,8 @@ async def register(
     except Exception:  # noqa: BLE001 - 开通失败不影响账号与登录
         db.rollback()
 
-    _set_cookie(response, token)
-    return ok(LoginData(token=token, user_info=_user_info(db, user, role_code)))
+    _set_cookie(request, response, token)
+    return ok(LoginData(user_info=_user_info(db, user, role_code)))
 
 
 @router.post("/login")
@@ -281,8 +273,8 @@ def login(
     write_login_log(db, request, userid=user.userid, result="SUCCESS", user_id=user.id)
     db.commit()
 
-    _set_cookie(response, token)
-    return ok(LoginData(token=token, user_info=_user_info(db, user, role)))
+    _set_cookie(request, response, token)
+    return ok(LoginData(user_info=_user_info(db, user, role)))
 
 
 @router.post("/logout")
@@ -412,6 +404,7 @@ def session_revoke_all(
 
 @router.post("/refresh")
 def refresh(
+    request: Request,
     response: Response,
     db: Session = Depends(get_db),
     user: UserContext = Depends(get_current_user),
@@ -428,6 +421,6 @@ def refresh(
     if session is not None:
         session.expires_at = expires
     db.commit()
-    _set_cookie(response, token)
+    _set_cookie(request, response, token)
     expires_in = int(timedelta(minutes=settings.jwt_expire_minutes).total_seconds())
-    return ok({"token": token, "expiresIn": expires_in})
+    return ok({"expiresIn": expires_in})

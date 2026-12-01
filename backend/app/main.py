@@ -1,6 +1,7 @@
 import asyncio
 import logging
 from contextlib import asynccontextmanager, suppress
+from urllib.parse import urlparse
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -65,8 +66,30 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=["token"],
 )
+
+_SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+
+
+def _hostname_of(value: str) -> str:
+    """取出 host 部分（忽略协议与端口），用于同源比较。"""
+    parsed = urlparse(value if "//" in value else f"//{value}")
+    return (parsed.hostname or "").lower()
+
+
+@app.middleware("http")
+async def same_origin_guard(request: Request, call_next):
+    """登录态只存在于 Cookie，写请求校验 Origin，阻断跨站伪造（CSRF）。"""
+    if request.method not in _SAFE_METHODS:
+        origin = (request.headers.get("origin") or "").strip()
+        if origin:
+            allowed = {_hostname_of(item) for item in settings.cors_origin_list}
+            allowed.add(_hostname_of(request.headers.get("host", "")))
+            if _hostname_of(origin) not in allowed:
+                return JSONResponse(
+                    status_code=403, content=fail(codes.FORBIDDEN, "请求来源不合法")
+                )
+    return await call_next(request)
 
 
 @app.middleware("http")
