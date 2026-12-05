@@ -175,7 +175,7 @@ const nextHint = computed(() =>
 )
 const generateHint = computed(() =>
   data.value.aiEnabled
-    ? `让 AI 重新归纳这段时间（会覆盖已缓存的${periodName.value}回顾）`
+    ? `让 AI 重新整理这段时间（会覆盖已保存的${periodName.value}回顾）`
     : 'AI 总开关未开启，会按记录事实生成摘要',
 )
 const isCurrent = computed(() => {

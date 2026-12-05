@@ -1,4 +1,5 @@
 import { authApi } from '@/api/api'
+import { markAuthFresh } from '@/api/axios'
 import { encrypt } from '@/api/crypto'
 
 const USER_KEY = 'dr:user'
@@ -43,6 +44,7 @@ export default {
     async login({ commit }, { identifier, password, rememberMe }) {
       const encrypted = await encrypt(password)
       const data = await authApi.login({ identifier, password: encrypted, rememberMe })
+      markAuthFresh()
       commit('setUserInfo', data.userInfo)
       return data
     },
@@ -56,6 +58,7 @@ export default {
         inviteCode: inviteCode || '',
       }
       const data = await authApi.register(payload)
+      markAuthFresh()
       commit('setUserInfo', data.userInfo)
       return data
     },
@@ -68,7 +71,7 @@ export default {
     },
     async loadMenus({ commit }) {
       try {
-        const data = await authApi.me()
+        const data = await authApi.me({ silent: true })
         commit('setUserInfo', data.userInfo)
         commit('setMenus', data.menus)
         commit('setSettings', data.settings)
@@ -82,6 +85,7 @@ export default {
       } catch {
         // 忽略退出失败，本地状态仍然清理
       }
+      markAuthFresh()
       commit('setUserInfo', null)
       commit('setMenus', [])
       commit('setSettings', { uploadMaxMb: 200, trashKeepDays: 30, aiEnabled: false, mapRadiusKm: 5 })

@@ -43,7 +43,7 @@
       </div>
       <p class="muted info-text">{{ photoDetail }}</p>
       <p class="muted info-text">
-        照片库是独立部署的照片服务，需要管理员在服务器配置；普通账号无需单独开通。
+        照片库由管理员统一配置，普通账号无需单独开通。
       </p>
     </section>
 
@@ -137,8 +137,8 @@
         <a-tooltip title="照片的 AI 描述属于日记内容；把导出文件给别人时建议取消勾选">
           <a-checkbox v-model:checked="exportCaptions">包含照片描述</a-checkbox>
         </a-tooltip>
-        <a-tooltip title="照片库资产 ID 能定位照片库内部文件，默认不导出">
-          <a-checkbox v-model:checked="exportAssetIds">包含照片库资产 ID</a-checkbox>
+        <a-tooltip title="照片库内部编号用于排查照片对应关系，普通备份不建议勾选">
+          <a-checkbox v-model:checked="exportAssetIds">包含照片库内部编号</a-checkbox>
         </a-tooltip>
       </div>
       <a-space>
@@ -216,12 +216,12 @@ const photoDetail = computed(() => {
     return '照片会保存到照片库，也可以从照片库导入已有照片。'
   }
   if (photoStatus.value.provisionStatus === 'failed') {
-    return '照片库开通失败，照片仍会保存在服务器本机；可以点击“重试开通”。'
+    return '照片库开通失败，照片仍会正常保存；可以点击“重试开通”。'
   }
   if (photoStatus.value.provisionStatus === 'pending') {
     return '正在为当前账号开通照片库，稍后刷新本页即可。'
   }
-  return '照片库尚未接入，照片会保存在服务器本机；记录、上传、回收站均可正常使用。'
+  return '照片库尚未接入，照片会正常保存；记录、上传、回收站均可正常使用。'
 })
 
 const user = computed(() => store.state.auth.userInfo || {})

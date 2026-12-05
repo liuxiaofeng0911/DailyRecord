@@ -9,7 +9,7 @@
     <p class="muted tip">
       一次选择多张旧照片即可。系统会读取照片里的拍摄时间，自动归到拍摄当天；读不到时间的会进入下方「待归日」，
       选好日期再勾选照片批量归位（视频暂不读取拍摄时间，同样进入待归日）。只指定日期的照片会标记为「时间未知」，
-      不会伪装成当天 12:00 拍摄；归日后会自动排队做 AI 注释与关键词。
+      不会伪装成当天 12:00 拍摄；归日后会自动生成 AI 注释与关键词。
     </p>
 
     <div class="pick-row">
@@ -19,7 +19,7 @@
         </a-button>
       </a-tooltip>
       <span v-if="pendingFiles.length" class="muted">已选 {{ pendingFiles.length }} 个文件</span>
-      <a-tooltip title="上传并按拍摄日期自动归日，同时排队生成 AI 注释">
+      <a-tooltip title="上传并按拍摄日期自动归日，同时生成 AI 注释">
         <a-button
           v-if="pendingFiles.length"
           type="primary"

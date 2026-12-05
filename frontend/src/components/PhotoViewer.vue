@@ -166,7 +166,7 @@
               />
               <a-empty
                 v-else
-                description="这张照片没有坐标，可能照片库没读到 GPS 信息"
+                description="这张照片没有位置信息：可能拍照时未开启定位，或手机上传时系统没有保留位置"
               />
               <div class="loc-actions">
                 <a-button
@@ -233,7 +233,7 @@ const multiple = computed(() => props.photos.length > 1)
 const locationHint = computed(() =>
   current.value?.geoState === 'ok'
     ? '查看这张照片的详细位置，可在地图中查看'
-    : '这张照片没有坐标，无法显示详细位置',
+    : '这张照片没有位置信息，无法显示详细位置',
 )
 const mediaStyle = computed(() => ({
   transform: `translate3d(${offset.x}px, ${offset.y}px, 0) rotate(${rotate.value}deg) scale(${scale.value})`,

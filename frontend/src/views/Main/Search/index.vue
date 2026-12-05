@@ -55,7 +55,7 @@
               :disabled="!semanticEnabled"
               @change="applyFilters"
             />
-            <span>语义检索</span>
+            <span>智能搜索</span>
           </label>
         </a-tooltip>
         <a-button type="primary" title="按当前关键词与筛选条件搜索" @click="applyFilters">
@@ -68,11 +68,11 @@
       </p>
       <div v-if="semanticEnabled" class="semantic-row">
         <span class="muted">
-          语义索引：已建 {{ embeddingInfo?.embedded || 0 }} 天（共
-          {{ embeddingInfo?.total || 0 }} 天记录），模型 {{ embeddingInfo?.model || '-' }}
+          智能索引：已整理 {{ embeddingInfo?.embedded || 0 }} 天（共
+          {{ embeddingInfo?.total || 0 }} 天记录）
         </span>
-        <a-tooltip title="把全部记录的正文与照片注释重新做向量索引，后台进行，完成后语义检索更准">
-          <a-button size="small" :loading="rebuilding" @click="rebuildEmbedding">重建索引</a-button>
+        <a-tooltip title="把全部记录的正文与照片说明重新整理一遍，后台进行，完成后智能搜索更准">
+          <a-button size="small" :loading="rebuilding" @click="rebuildEmbedding">重新整理</a-button>
         </a-tooltip>
       </div>
       <a-alert
@@ -212,8 +212,8 @@ const filters = reactive({
 const semanticEnabled = computed(() => Boolean(store.state.auth.settings?.semanticEnabled))
 const semanticHint = computed(() =>
   semanticEnabled.value
-    ? '开启后除了字面匹配，还会用天级向量找出「意思相近」的记录，例如搜「海边」也能找到「沙滩」'
-    : '当前环境未启用语义检索（需要 pgvector 与 AI 总开关），暂时只能按关键词匹配',
+    ? '开启后除了字面匹配，还会按「意思相近」找出记录，例如搜「海边」也能找到「沙滩」'
+    : '当前暂未开启智能搜索（需要先启用 AI 总开关），暂时只能按关键词匹配',
 )
 const semanticMessage = ref('')
 const embeddingInfo = ref(null)
@@ -311,7 +311,7 @@ async function load() {
     const meta = data.meta || {}
     semanticMessage.value =
       meta.mode === 'hybrid'
-        ? `语义 + 关键词混合排序：向量命中 ${meta.vectorHit ?? 0} 天，关键词命中 ${meta.keywordHit ?? 0} 天`
+        ? `智能 + 关键词混合排序：按意思命中 ${meta.vectorHit ?? 0} 天，关键词命中 ${meta.keywordHit ?? 0} 天`
         : meta.message || ''
     renderedVersion.value = store.state.app.dataVersion.entries
   } finally {
@@ -332,7 +332,7 @@ async function rebuildEmbedding() {
   rebuilding.value = true
   try {
     const result = await searchApi.embeddingRebuild()
-    message.success(`${result.queued} 条记录已排队重建语义索引，稍后自动生效`)
+    message.success(`${result.queued} 条记录已加入整理，稍后自动生效`)
     setTimeout(loadEmbeddingStatus, 4000)
   } catch {
     // 失败提示由 axios 拦截器统一展示

@@ -6,9 +6,11 @@
 
 import io
 import logging
+import math
 import re
 import uuid
 from datetime import datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 
 from fastapi import UploadFile
@@ -73,6 +75,12 @@ PREVIEW_MAX_EDGE = 1280
 # EXIF 拍摄时间：DateTimeOriginal / DateTimeDigitized / DateTime
 EXIF_DATE_TAGS = (36867, 36868, 306)
 EXIF_DATE_RE = re.compile(r"^(\d{4})[:\-](\d{2})[:\-](\d{2})[ T](\d{2}):(\d{2}):(\d{2})")
+# EXIF GPS IFD：华为等 Android 机型把拍摄坐标写在标准 GPS 标签里
+GPS_IFD_TAG = 34853
+GPS_LATITUDE_REF_TAG = 1
+GPS_LATITUDE_TAG = 2
+GPS_LONGITUDE_REF_TAG = 3
+GPS_LONGITUDE_TAG = 4
 
 
 def _parse_exif_datetime(text: str) -> datetime | None:
@@ -105,6 +113,83 @@ def exif_taken_at(content: bytes) -> datetime | None:
         if parsed is not None:
             return parsed
     return None
+
+
+def _exif_number(value) -> float | None:
+    """把 EXIF 的 IFDRational / 分数 / 普通数字统一转成 float。"""
+    if value is None:
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError, ZeroDivisionError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+def _exif_degrees(raw, ref) -> float | None:
+    """把 GPS 坐标换成十进制度，兼容「度/分/秒」三元组与直接存十进制度。"""
+    if raw is None:
+        return None
+    parts = raw if isinstance(raw, (tuple, list)) else (raw,)
+    values = [value for value in (_exif_number(part) for part in parts) if value is not None]
+    if not values:
+        return None
+    if len(values) >= 3:
+        degrees = values[0] + values[1] / 60 + values[2] / 3600
+    elif len(values) == 2:
+        degrees = values[0] + values[1] / 60
+    else:
+        degrees = values[0]
+    text = ref.decode("ascii", "ignore") if isinstance(ref, (bytes, bytearray)) else str(ref or "")
+    if "S" in text.upper() or "W" in text.upper():
+        degrees = -degrees
+    return degrees
+
+
+def exif_location(content: bytes) -> dict | None:
+    """读取图片 EXIF 的 GPS 坐标；没有有效坐标时返回 None。
+
+    华为/小米等 Android 照片通常把坐标写在标准 GPS IFD（34853），
+    部分设备只写十进制度而非度分秒三元组，这里一并兼容。
+    """
+    try:
+        with Image.open(io.BytesIO(content)) as image:
+            exif = image.getexif()
+            gps = exif.get_ifd(GPS_IFD_TAG) if exif else {}
+    except (AttributeError, KeyError, TypeError, UnidentifiedImageError, OSError, ValueError):
+        return None
+    if not gps:
+        return None
+    latitude = _exif_degrees(gps.get(GPS_LATITUDE_TAG), gps.get(GPS_LATITUDE_REF_TAG))
+    longitude = _exif_degrees(gps.get(GPS_LONGITUDE_TAG), gps.get(GPS_LONGITUDE_REF_TAG))
+    if latitude is None or longitude is None:
+        return None
+    if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+        return None
+    # 0,0 基本是「未定位」的占位值，不当作真实地点
+    if abs(latitude) < 1e-6 and abs(longitude) < 1e-6:
+        return None
+    return {
+        "latitude": Decimal(str(latitude)).quantize(Decimal("0.000001")),
+        "longitude": Decimal(str(longitude)).quantize(Decimal("0.000001")),
+    }
+
+
+def _geo_payload(
+    *,
+    city: str | None = None,
+    place: str | None = None,
+    latitude: Decimal | None = None,
+    longitude: Decimal | None = None,
+) -> dict:
+    has_geo = bool(city) or (latitude is not None and longitude is not None)
+    return {
+        "city": city or None,
+        "place": place or None,
+        "latitude": latitude,
+        "longitude": longitude,
+        "geo_state": "ok" if has_geo else "none",
+    }
 
 
 def max_bytes(limit_mb: int | None = None) -> int:
@@ -164,10 +249,19 @@ def _convert_to_jpeg(content: bytes) -> bytes:
             image.load()
             # 手机拍摄的照片方向记录在 EXIF 中，转换时必须先摆正，否则会横倒
             frame = ImageOps.exif_transpose(image)
+            # exif_transpose 已移除方向标记，但保留 GPS/拍摄时间等其余元数据
+            try:
+                exif = frame.getexif()
+                exif_bytes = exif.tobytes() if exif else None
+            except (AttributeError, KeyError, OSError, TypeError, ValueError):
+                exif_bytes = None
             if frame.mode not in ("RGB", "L"):
                 frame = frame.convert("RGB")
             buffer = io.BytesIO()
-            frame.save(buffer, format="JPEG", quality=92)
+            options = {"format": "JPEG", "quality": 92}
+            if exif_bytes:
+                options["exif"] = exif_bytes
+            frame.save(buffer, **options)
             return buffer.getvalue()
     except (UnidentifiedImageError, OSError, ValueError) as exc:
         raise ApiError(codes.BAD_REQUEST, "图片解码失败，请换一张图片") from exc
@@ -239,6 +333,8 @@ async def store(
 ) -> dict:
     info = inspect_media(filename, content, content_type)
     payload = info.pop("content")
+    # 原图 EXIF 的 GPS 是本地存储与照片库缺坐标时的共同兜底
+    exif_geo = exif_location(content) or {}
     # 回填旧照片时传入 EXIF 拍摄时间，正常上传则用当前时间
     shot_at = taken_at or now_shanghai()
     if client is not None and client.configured:
@@ -250,17 +346,23 @@ async def store(
                 shot_at,
                 album_id=album_id,
             )
+            latitude = asset.get("latitude")
+            longitude = asset.get("longitude")
+            if latitude is None or longitude is None:
+                latitude = exif_geo.get("latitude")
+                longitude = exif_geo.get("longitude")
             return {
                 **info,
                 "storage_kind": "immich",
                 "immich_asset_id": asset["id"],
                 "local_path": None,
                 "taken_at": asset.get("taken_at") or shot_at,
-                "city": asset.get("city"),
-                "place": asset.get("place"),
-                "latitude": asset.get("latitude"),
-                "longitude": asset.get("longitude"),
-                "geo_state": asset.get("geo_state") or "none",
+                **_geo_payload(
+                    city=asset.get("city"),
+                    place=asset.get("place"),
+                    latitude=latitude,
+                    longitude=longitude,
+                ),
             }
         except ImmichError as exc:
             logger.warning("Immich 上传失败，退化为本地存储: %s", exc)
@@ -273,11 +375,10 @@ async def store(
         "immich_asset_id": None,
         "local_path": str(target),
         "taken_at": shot_at,
-        "city": None,
-        "place": None,
-        "latitude": None,
-        "longitude": None,
-        "geo_state": "none",
+        **_geo_payload(
+            latitude=exif_geo.get("latitude"),
+            longitude=exif_geo.get("longitude"),
+        ),
     }
 
 

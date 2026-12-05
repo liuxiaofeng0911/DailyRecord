@@ -232,7 +232,7 @@
     >
       <a-spin :spinning="immichLoading">
         <p class="muted immich-tip">
-          照片库（Immich）里通常已经有手机自动备份的照片。这里可以直接挑当天已有的照片加入记录，
+          照片库里通常已经有手机自动备份的照片。这里可以直接挑当天已有的照片加入记录，
           不用再上传一次；如果照片还没进照片库，请用「上传」。
         </p>
         <a-alert
@@ -351,14 +351,14 @@ const draftHint = computed(() =>
 )
 const aiCaptionHint = computed(() =>
   aiCaption.value
-    ? '开启后，上传的照片和视频会自动生成一句描述与关键词，在照片下方折叠展示，不写入正文；由本地 AI 模型处理，可能较慢'
+    ? '开启后，上传的照片和视频会自动生成一句描述与关键词，在照片下方折叠展示，不写入正文；由本机 AI 处理，可能较慢'
     : '已关闭：上传后不会自动生成描述，可稍后在时间线里补注释',
 )
 const aiNotesOpen = ref(!store.state.app.mobile)
 const captionPhotos = computed(() =>
   photos.value.filter((photo) => photo.caption || photo.aiKeywords?.length),
 )
-const immichHint = '把照片库（Immich）里当天已有的照片直接加入记录，适合手机已自动备份的照片；普通上传请用左侧「上传」'
+const immichHint = '把照片库里当天已有的照片直接加入记录，适合手机已自动备份的照片；普通上传请用左侧「上传」'
 const aiSaving = ref(false)
 
 async function toggleAiCaption(value) {
@@ -776,7 +776,7 @@ async function openImmich() {
   try {
     const status = await immichApi.status()
     if (!status.enabled) {
-      immichMessage.value = '照片库未接入，照片仍可正常上传并保存在服务器本机。'
+      immichMessage.value = '照片库未接入，照片仍可正常上传并保存。'
       immichAssets.value = []
       return
     }

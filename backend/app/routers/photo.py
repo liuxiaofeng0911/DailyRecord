@@ -1,5 +1,6 @@
 import logging
 from datetime import date, datetime
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
@@ -23,6 +24,7 @@ from ..schemas.photo import (
     BackfillResult,
     PhotoDeleteRequest,
     PhotoDescribeRequest,
+    PhotoGeoRefreshRequest,
     PhotoIdsRequest,
     PhotoListRequest,
     PhotoLocationRequest,
@@ -408,6 +410,77 @@ def photo_location(
             "message": "" if own else "位置仅照片本人可见",
         }
     )
+
+
+GEO_REFRESH_MAX = 200
+
+
+@router.post("/geo/refresh")
+async def refresh_geo(
+    payload: PhotoGeoRefreshRequest,
+    db: Session = Depends(get_db),
+    user: UserContext = Depends(get_current_user),
+):
+    """重新识别未定位照片：本地照片重读原图 EXIF，照片库照片回查资产详情。"""
+    limit = min(max(payload.limit, 1), GEO_REFRESH_MAX)
+    missing = or_(Photo.latitude.is_(None), Photo.longitude.is_(None))
+    rows = list(
+        db.scalars(
+            select(Photo)
+            .where(Photo.user_id == user.id, Photo.deleted_at.is_(None), missing)
+            .order_by(Photo.id)
+            .limit(limit)
+        ).all()
+    )
+    client = credential_service.user_client(db, user.id)
+    updated = 0
+    for photo in rows:
+        geo: dict | None = None
+        if photo.storage_kind == "local" and photo.local_path:
+            try:
+                geo = storage.exif_location(Path(photo.local_path).read_bytes())
+            except OSError:
+                geo = None
+        elif (
+            photo.storage_kind == "immich"
+            and photo.immich_asset_id
+            and client is not None
+            and client.configured
+        ):
+            try:
+                asset = await client.get_asset(photo.immich_asset_id)
+            except ImmichError:
+                continue
+            if asset.get("latitude") is not None and asset.get("longitude") is not None:
+                geo = {
+                    "latitude": asset["latitude"],
+                    "longitude": asset["longitude"],
+                    "city": asset.get("city"),
+                    "place": asset.get("place"),
+                }
+        if not geo:
+            continue
+        photo.latitude = geo["latitude"]
+        photo.longitude = geo["longitude"]
+        if geo.get("city"):
+            photo.city = geo["city"]
+        if geo.get("place"):
+            photo.place = geo["place"]
+        photo.geo_state = "ok"
+        photo.update_user = user.userid
+        photo.update_time = now_shanghai()
+        photo.version = int(photo.version or 0) + 1
+        updated += 1
+    db.commit()
+    remaining = int(
+        db.scalar(
+            select(func.count())
+            .select_from(Photo)
+            .where(Photo.user_id == user.id, Photo.deleted_at.is_(None), missing)
+        )
+        or 0
+    )
+    return ok({"checked": len(rows), "updated": updated, "remaining": remaining})
 
 
 def _can_read_photo(db: Session, user: UserContext, photo: Photo) -> bool:
