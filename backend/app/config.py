@@ -66,6 +66,8 @@ class Settings(BaseSettings):
     )
     map_tile_subdomains: str = "1234"
     map_tile_attribution: str = "© 高德地图"
+    # 瓦片坐标系：高德/腾讯等国内瓦片为 gcj02，OSM/自建瓦片通常为 wgs84
+    map_tile_crs: str = "gcj02"
     map_radius_km: int = 5
     cors_origins: str = "http://localhost:5173,http://localhost:8080"
 

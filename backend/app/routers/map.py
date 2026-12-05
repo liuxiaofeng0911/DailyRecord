@@ -21,7 +21,7 @@ from ..db import get_db
 from ..deps import UserContext, get_current_user
 from ..models import DailyEntry, Photo
 from ..schemas.entry import PhotoOut
-from ..schemas.map import MapNearbyRequest, MapPointsRequest
+from ..schemas.map import MapNearbyRequest, MapPointsRequest, MapUnlocatedRequest
 from ..services import site_config
 
 logger = logging.getLogger(__name__)
@@ -34,6 +34,7 @@ router = APIRouter(
 
 MAX_POINTS = 2000
 MAX_NEARBY_PHOTOS = 300
+MAX_UNLOCATED_PHOTOS = 1000
 EARTH_RADIUS_KM = 6371.0
 TILE_HEADERS = {"User-Agent": "DailyRecord/1.0 (self-hosted personal diary)"}
 
@@ -64,6 +65,11 @@ def _photo_date(photo: Photo) -> date:
     return photo.taken_at.date() if photo.taken_at else photo.insert_time.date()
 
 
+def _coord_type() -> str:
+    value = (settings.map_tile_crs or "gcj02").strip().lower()
+    return value if value in {"gcj02", "wgs84"} else "gcj02"
+
+
 @router.post("/config")
 def map_config(db: Session = Depends(get_db)):
     return ok(
@@ -73,6 +79,8 @@ def map_config(db: Session = Depends(get_db)):
             "defaultRadiusKm": site_config.map_radius_km(db),
             "maxRadiusKm": site_config.MAP_RADIUS_LIMIT,
             "tileEnabled": bool(settings.map_tile_url),
+            # 前端据此在 WGS-84 数据与 GCJ-02 瓦片之间转换，避免国内地图偏移
+            "coordType": _coord_type(),
         }
     )
 
@@ -92,7 +100,11 @@ def map_points(
         Photo.longitude.is_not(None),
     )
     if bounds:
-        stmt = stmt.where(Photo.taken_at.is_not(None), Photo.taken_at >= bounds[0], Photo.taken_at <= bounds[1])
+        stmt = stmt.where(
+            Photo.taken_at.is_not(None),
+            Photo.taken_at >= bounds[0],
+            Photo.taken_at <= bounds[1],
+        )
     rows = list(
         db.scalars(stmt.order_by(Photo.taken_at.desc().nullslast()).limit(MAX_POINTS * 4)).all()
     )
@@ -173,6 +185,62 @@ def map_points(
     )
 
 
+@router.post("/unlocated")
+def map_unlocated(
+    payload: MapUnlocatedRequest,
+    db: Session = Depends(get_db),
+    user: UserContext = Depends(get_current_user),
+):
+    """按日期分组返回没有坐标的本人照片，便于找出并重新上传带定位的原图。"""
+    limit = min(max(payload.limit, 1), MAX_UNLOCATED_PHOTOS)
+    bounds = _date_bounds(payload.start, payload.end)
+    missing = (Photo.latitude.is_(None)) | (Photo.longitude.is_(None))
+    stmt = select(Photo).where(
+        Photo.user_id == user.id,
+        Photo.deleted_at.is_(None),
+        missing,
+    )
+    if bounds:
+        stmt = stmt.where(
+            Photo.taken_at.is_not(None),
+            Photo.taken_at >= bounds[0],
+            Photo.taken_at <= bounds[1],
+        )
+    total = int(db.scalar(select(func.count()).select_from(stmt.subquery())) or 0)
+    rows = list(
+        db.scalars(
+            stmt.order_by(Photo.taken_at.desc().nullslast(), Photo.id.desc()).limit(limit)
+        ).all()
+    )
+    groups: dict[date, dict] = {}
+    for photo in rows:
+        day = _photo_date(photo)
+        group = groups.setdefault(day, {"date": day.isoformat(), "count": 0, "photos": []})
+        group["count"] += 1
+        group["photos"].append(
+            {
+                "id": str(photo.id),
+                "mediaType": photo.media_type,
+                "takenAt": photo.taken_at.strftime("%Y-%m-%d %H:%M:%S")
+                if photo.taken_at
+                else None,
+                "timeUnknown": bool(photo.time_unknown),
+                "city": photo.city or "",
+                "place": photo.place or "",
+                "caption": (photo.caption or "")[:120],
+            }
+        )
+    items = sorted(groups.values(), key=lambda item: item["date"], reverse=True)
+    return ok(
+        {
+            "total": total,
+            "returned": len(rows),
+            "truncated": total > len(rows),
+            "groups": items,
+        }
+    )
+
+
 @router.post("/nearby")
 def map_nearby(
     payload: MapNearbyRequest,
@@ -200,7 +268,11 @@ def map_nearby(
         Photo.longitude <= lng + lng_delta,
     )
     if bounds:
-        stmt = stmt.where(Photo.taken_at.is_not(None), Photo.taken_at >= bounds[0], Photo.taken_at <= bounds[1])
+        stmt = stmt.where(
+            Photo.taken_at.is_not(None),
+            Photo.taken_at >= bounds[0],
+            Photo.taken_at <= bounds[1],
+        )
 
     hits: list[tuple[float, Photo, str]] = []
     for photo, note in db.execute(stmt).all():

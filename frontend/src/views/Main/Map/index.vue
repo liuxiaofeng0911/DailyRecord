@@ -43,6 +43,63 @@
       </div>
     </section>
 
+    <section v-if="unlocated" class="surface unlocated-card">
+      <button
+        type="button"
+        class="unlocated-head"
+        :aria-expanded="unlocatedOpen"
+        :title="unlocatedOpen ? '收起未定位照片' : '展开查看未定位照片'"
+        @click="toggleUnlocated"
+      >
+        <span class="unlocated-title">
+          <strong>未定位照片</strong>
+          <span class="muted">{{ unlocated }} 张</span>
+        </span>
+        <span class="muted unlocated-hint">
+          按日期查看，方便找到后重新上传带定位的原图
+        </span>
+        <AppIcon :name="unlocatedOpen ? 'lucide:chevron-up' : 'lucide:chevron-down'" :size="18" />
+      </button>
+      <div v-if="unlocatedOpen" class="unlocated-body">
+        <p class="muted unlocated-tip">
+          可以先用上面的「重新识别位置」重读原图；如果仍然没有位置，请用手机相册里带定位的原图重新上传。
+        </p>
+        <a-spin :spinning="unlocatedLoading">
+          <div v-for="group in unlocatedGroups" :key="group.date" class="unlocated-group">
+            <div class="unlocated-date">
+              <strong>{{ group.date }}</strong>
+              <span class="muted">{{ group.count }} 张</span>
+            </div>
+            <div class="unlocated-photos">
+              <button
+                v-for="(photo, index) in group.photos"
+                :key="photo.id"
+                type="button"
+                class="unlocated-thumb"
+                :title="`查看 ${group.date} 的这张${photo.mediaType === 'VIDEO' ? '视频' : '照片'}`"
+                :aria-label="`查看 ${group.date} 的${photo.mediaType === 'VIDEO' ? '视频' : '照片'}`"
+                @click="openUnlocatedPhotos(group.photos, index)"
+              >
+                <img
+                  :src="photoApi.thumbnail(photo.id)"
+                  :alt="photo.caption || '未定位照片'"
+                  loading="lazy"
+                />
+                <span v-if="photo.mediaType === 'VIDEO'" class="unlocated-badge">视频</span>
+              </button>
+            </div>
+          </div>
+          <a-empty
+            v-if="!unlocatedLoading && !unlocatedGroups.length"
+            description="没有未定位的照片"
+          />
+          <p v-if="unlocatedTruncated" class="muted unlocated-more">
+            仅显示最近 {{ unlocatedReturned }} 张，共 {{ unlocatedTotal }} 张。
+          </p>
+        </a-spin>
+      </div>
+    </section>
+
     <section class="surface map-card">
       <div v-if="picking" class="picking-bar">
         <span class="picking-hint">
@@ -71,6 +128,7 @@
       <PhotoMap
         :tile-url="config.tileUrl"
         :attribution="config.attribution"
+        :coord-type="config.coordType"
         :markers="markers"
         :fit-markers="!picking"
         :circle-center="radiusCenter"
@@ -167,6 +225,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useStore } from 'vuex'
 
 import { mapApi, photoApi } from '@/api/api'
+import AppIcon from '@/components/AppIcon.vue'
 import PhotoMap from '@/components/PhotoMap.vue'
 import PhotoViewer from '@/components/PhotoViewer.vue'
 
@@ -183,12 +242,20 @@ const config = reactive({
   defaultRadiusKm: 5,
   maxRadiusKm: 100,
   tileEnabled: true,
+  coordType: 'gcj02',
 })
 const range = ref(null)
 const points = ref([])
 const totalPhotoCount = ref(0)
 const unlocated = ref(0)
 const geoRefreshing = ref(false)
+const unlocatedOpen = ref(false)
+const unlocatedLoaded = ref(false)
+const unlocatedLoading = ref(false)
+const unlocatedGroups = ref([])
+const unlocatedTotal = ref(0)
+const unlocatedReturned = ref(0)
+const unlocatedTruncated = ref(false)
 const selectedPoint = ref(null)
 
 const picking = ref(false)
@@ -266,11 +333,45 @@ async function refreshGeo() {
       message.info('这些照片的原图或照片库中没有位置信息，无法自动补位置')
     }
     await loadPoints()
+    if (unlocatedLoaded.value) await loadUnlocated()
   } catch {
     // 错误提示由 axios 拦截器统一展示
   } finally {
     geoRefreshing.value = false
   }
+}
+
+async function toggleUnlocated() {
+  unlocatedOpen.value = !unlocatedOpen.value
+  if (unlocatedOpen.value && !unlocatedLoaded.value) await loadUnlocated()
+}
+
+async function loadUnlocated() {
+  unlocatedLoading.value = true
+  try {
+    const data = await mapApi.unlocated({ limit: 300 })
+    unlocatedGroups.value = data.groups || []
+    unlocatedTotal.value = data.total || 0
+    unlocatedReturned.value = data.returned || 0
+    unlocatedTruncated.value = Boolean(data.truncated)
+    unlocatedLoaded.value = true
+  } catch {
+    // 错误提示由 axios 拦截器统一展示
+  } finally {
+    unlocatedLoading.value = false
+  }
+}
+
+function openUnlocatedPhotos(photos, index) {
+  viewerPhotos.value = photos.map((photo) => ({
+    id: photo.id,
+    mediaType: photo.mediaType,
+    caption: photo.caption || '',
+    takenAt: photo.takenAt,
+    geoState: 'none',
+  }))
+  viewerIndex.value = index
+  viewerOpen.value = true
 }
 
 function onSelectPoint(point) {
@@ -379,6 +480,106 @@ onActivated(() => {
   margin: 0;
   font-size: 12px;
   line-height: 1.7;
+}
+
+.unlocated-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.unlocated-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--app-text-1);
+  text-align: left;
+  cursor: pointer;
+}
+
+.unlocated-title {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  flex: none;
+}
+
+.unlocated-hint {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.unlocated-body {
+  padding: 0 14px 14px;
+}
+
+.unlocated-tip {
+  margin: 0 0 12px;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.unlocated-group {
+  padding: 10px 0;
+  border-top: 1px dashed var(--app-border);
+
+  &:first-of-type {
+    padding-top: 0;
+    border-top: 0;
+  }
+}
+
+.unlocated-date {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+
+.unlocated-photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.unlocated-thumb {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--app-bg-elevated);
+  cursor: zoom-in;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.unlocated-badge {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 10px;
+  line-height: 16px;
+}
+
+.unlocated-more {
+  margin: 10px 0 0;
+  font-size: 12px;
 }
 
 .map-card {
@@ -581,6 +782,20 @@ onActivated(() => {
 
   .map-tip-row :deep(.ant-btn) {
     width: 100%;
+  }
+
+  .unlocated-head {
+    flex-wrap: wrap;
+  }
+
+  .unlocated-hint {
+    flex-basis: 100%;
+    order: 3;
+  }
+
+  .unlocated-thumb {
+    width: 56px;
+    height: 56px;
   }
 
   .radius-control {

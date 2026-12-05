@@ -66,6 +66,7 @@ export const statsApi = {
 export const mapApi = {
   config: () => Post('/map/config'),
   points: (payload = {}) => Post('/map/points', payload),
+  unlocated: (payload = {}) => Post('/map/unlocated', payload),
   nearby: (payload) => Post('/map/nearby', payload),
 }
 

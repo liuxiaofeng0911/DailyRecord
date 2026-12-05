@@ -7,6 +7,8 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
+import { fromDisplayCoord, toDisplayCoord } from '@/utils/coord'
+
 const props = defineProps({
   tileUrl: { type: String, default: '' },
   attribution: { type: String, default: '' },
@@ -18,6 +20,8 @@ const props = defineProps({
   radiusKm: { type: Number, default: 0 },
   circleCenter: { type: Array, default: null },
   interactive: { type: Boolean, default: true },
+  // gcj02：高德/腾讯瓦片；wgs84：OSM/自建 WGS-84 瓦片
+  coordType: { type: String, default: 'wgs84' },
 })
 const emit = defineEmits(['select', 'map-click'])
 
@@ -28,6 +32,10 @@ let markerLayer = null
 let circle = null
 let centerMarker = null
 let observer = null
+
+function displayCoord(latitude, longitude) {
+  return toDisplayCoord(latitude, longitude, props.coordType)
+}
 
 function renderTiles() {
   if (!map) return
@@ -49,7 +57,8 @@ function renderMarkers() {
   markerLayer.clearLayers()
   props.markers.forEach((marker) => {
     const count = Number(marker.photoCount || 1)
-    const point = L.circleMarker([marker.latitude, marker.longitude], {
+    const [latitude, longitude] = displayCoord(marker.latitude, marker.longitude)
+    const point = L.circleMarker([latitude, longitude], {
       radius: Math.min(16, 6 + count),
       color: '#2090ff',
       weight: 1,
@@ -67,7 +76,7 @@ function renderMarkers() {
   })
   if (props.fitMarkers && props.markers.length) {
     const bounds = L.latLngBounds(
-      props.markers.map((marker) => [marker.latitude, marker.longitude]),
+      props.markers.map((marker) => displayCoord(marker.latitude, marker.longitude)),
     )
     map.fitBounds(bounds, { padding: [36, 36], maxZoom: 12 })
   }
@@ -84,14 +93,15 @@ function renderCircle() {
     centerMarker = null
   }
   if (!props.circleCenter || !props.radiusKm) return
-  circle = L.circle(props.circleCenter, {
+  const center = displayCoord(props.circleCenter[0], props.circleCenter[1])
+  circle = L.circle(center, {
     radius: props.radiusKm * 1000,
     color: '#fa8c16',
     weight: 1.5,
     fillColor: '#fa8c16',
     fillOpacity: 0.12,
   }).addTo(map)
-  centerMarker = L.circleMarker(props.circleCenter, {
+  centerMarker = L.circleMarker(center, {
     radius: 6,
     color: '#fa8c16',
     weight: 2,
@@ -101,6 +111,7 @@ function renderCircle() {
 }
 
 onMounted(() => {
+  const center = displayCoord(props.center[0], props.center[1])
   map = L.map(container.value, {
     zoomControl: props.interactive,
     dragging: props.interactive,
@@ -110,12 +121,18 @@ onMounted(() => {
     boxZoom: props.interactive,
     keyboard: props.interactive,
     attributionControl: true,
-  }).setView(props.center, props.zoom)
+  }).setView(center, props.zoom)
   renderTiles()
   markerLayer = L.layerGroup().addTo(map)
   map.on('click', (event) => {
     if (props.interactive) {
-      emit('map-click', { latitude: event.latlng.lat, longitude: event.latlng.lng })
+      // Leaflet 给出的是瓦片显示坐标；回传业务层前转回 WGS-84
+      const [latitude, longitude] = fromDisplayCoord(
+        event.latlng.lat,
+        event.latlng.lng,
+        props.coordType,
+      )
+      emit('map-click', { latitude, longitude })
     }
   })
   renderMarkers()
@@ -140,6 +157,14 @@ watch(
 watch(
   () => props.tileUrl,
   () => renderTiles(),
+)
+
+watch(
+  () => props.coordType,
+  () => {
+    renderMarkers()
+    renderCircle()
+  },
 )
 
 onBeforeUnmount(() => {
