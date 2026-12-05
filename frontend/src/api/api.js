@@ -40,6 +40,7 @@ export const photoApi = {
   thumbnail: (id) => `/api/photo/thumbnail/${id}`,
   original: (id) => `/api/photo/original/${id}`,
   location: (id) => Post('/photo/location', { id }),
+  refreshGeo: (payload = {}) => Post('/photo/geo/refresh', payload),
 }
 
 export const immichApi = {

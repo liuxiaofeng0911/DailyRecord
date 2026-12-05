@@ -53,6 +53,10 @@ class PhotoLocationRequest(CamelModel):
     id: StrId
 
 
+class PhotoGeoRefreshRequest(CamelModel):
+    limit: int = 50
+
+
 class AiBackfillRequest(CamelModel):
     start: date
     end: date

@@ -166,7 +166,7 @@
               />
               <a-empty
                 v-else
-                description="这张照片没有坐标，可能照片库没读到 GPS 信息"
+                description="这张照片没有坐标：可能拍照时未开启定位，或手机浏览器上传时被系统隐藏了 GPS"
               />
               <div class="loc-actions">
                 <a-button

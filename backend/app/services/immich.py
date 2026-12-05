@@ -211,17 +211,30 @@ class ImmichClient:
         }
         files = {"assetData": (filename, content, mime_type or "application/octet-stream")}
         asset = await self._request("POST", "/api/assets", data=data, files=files)
+        asset_id = asset.get("id") if isinstance(asset, dict) else None
+        if not asset_id:
+            raise ImmichError("Immich 未返回资产 ID")
+        # Immich v1.135 的上传接口只返回 {id, status}，EXIF/时间需再查资产详情
+        if not isinstance(asset, dict) or (
+            not asset.get("exifInfo") and not asset.get("type")
+        ):
+            try:
+                asset = await self._request("GET", f"/api/assets/{asset_id}")
+            except ImmichError:
+                asset = {"id": asset_id}
         target_album = album_id or settings.immich_album_id
         if target_album:
             try:
                 await self._request(
                     "PUT",
                     f"/api/albums/{target_album}/assets",
-                    json={"ids": [asset["id"]]},
+                    json={"ids": [asset_id]},
                 )
             except ImmichError:
                 pass
         normalized = self._normalize(asset)
+        if not normalized.get("id"):
+            normalized["id"] = asset_id
         if not normalized.get("taken_at"):
             normalized["taken_at"] = taken_at
         return normalized

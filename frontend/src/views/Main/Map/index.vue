@@ -31,9 +31,16 @@
           共 {{ totalPhotoCount }} 张有坐标的照片；{{ points.length }} 个地点簇
         </span>
       </div>
-      <p v-if="unlocated" class="muted map-tip">
-        另有 {{ unlocated }} 张照片没有坐标（未开启定位或照片库没读到 EXIF），无法上图。
-      </p>
+      <div v-if="unlocated" class="map-tip-row">
+        <span class="muted map-tip">
+          另有 {{ unlocated }} 张照片没有坐标（未开启定位、照片库没读到 EXIF，或手机浏览器上传时被系统隐藏 GPS），无法上图。
+        </span>
+        <a-tooltip title="重新读取本人照片的本地原图或照片库 EXIF，补齐拍摄坐标">
+          <a-button size="small" :loading="geoRefreshing" @click="refreshGeo">
+            重新识别位置
+          </a-button>
+        </a-tooltip>
+      </div>
     </section>
 
     <section class="surface map-card">
@@ -155,6 +162,7 @@
 
 <script setup>
 import { computed, onActivated, onMounted, reactive, ref } from 'vue'
+import { message } from 'antdv-next'
 import { useRoute, useRouter } from 'vue-router'
 import { useStore } from 'vuex'
 
@@ -180,6 +188,7 @@ const range = ref(null)
 const points = ref([])
 const totalPhotoCount = ref(0)
 const unlocated = ref(0)
+const geoRefreshing = ref(false)
 const selectedPoint = ref(null)
 
 const picking = ref(false)
@@ -234,6 +243,34 @@ async function loadPoints() {
 function resetRange() {
   range.value = null
   loadPoints()
+}
+
+async function refreshGeo() {
+  if (geoRefreshing.value) return
+  geoRefreshing.value = true
+  let updatedTotal = 0
+  let remaining = unlocated.value
+  try {
+    // 后端单批默认 50 张，最多连续跑 5 批，避免照片库逐张回查耗时过长
+    for (let batch = 0; batch < 5; batch += 1) {
+      const result = await photoApi.refreshGeo({ limit: 50 })
+      updatedTotal += result.updated || 0
+      remaining = result.remaining || 0
+      if (!result.checked || !remaining || !result.updated) break
+    }
+    if (updatedTotal) {
+      message.success(
+        `已重新识别 ${updatedTotal} 张照片的位置${remaining ? `，还有 ${remaining} 张未定位` : ''}`,
+      )
+    } else {
+      message.info('这些照片的原图或照片库中没有 GPS 信息，无法自动补位置')
+    }
+    await loadPoints()
+  } catch {
+    // 错误提示由 axios 拦截器统一展示
+  } finally {
+    geoRefreshing.value = false
+  }
 }
 
 function onSelectPoint(point) {
@@ -330,8 +367,16 @@ onActivated(() => {
   font-size: 12px;
 }
 
+.map-tip-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
 .map-tip {
-  margin: 8px 0 0;
+  margin: 0;
   font-size: 12px;
   line-height: 1.7;
 }
@@ -527,6 +572,15 @@ onActivated(() => {
   .picking-bar {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .map-tip-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .map-tip-row :deep(.ant-btn) {
+    width: 100%;
   }
 
   .radius-control {
