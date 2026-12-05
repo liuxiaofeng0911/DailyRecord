@@ -82,6 +82,8 @@ async function submit() {
     if (form.rememberMe) localStorage.setItem('dr:lastUser', form.identifier.trim())
     else localStorage.removeItem('dr:lastUser')
     await store.dispatch('dict/load')
+    // 清掉此前输错密码等遗留提示，避免和“欢迎回来”同时出现
+    message.destroy()
     message.success('欢迎回来')
     router.push('/Main/Today')
   } catch (error) {

@@ -46,7 +46,7 @@ export default {
     async load({ state, commit }) {
       if (state.loaded) return
       try {
-        const rows = await systemApi.dictList()
+        const rows = await systemApi.dictList(undefined, { silent: true })
         const groups = {}
         rows.forEach((row) => {
           groups[row.codeid] = groups[row.codeid] || []

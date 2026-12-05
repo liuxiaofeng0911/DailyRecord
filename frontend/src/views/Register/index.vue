@@ -185,6 +185,7 @@ async function submit() {
       inviteCode: form.inviteCode.trim(),
     })
     await store.dispatch('dict/load')
+    message.destroy()
     message.success('注册成功，开始记录吧')
     router.push('/Main/Today')
   } catch (error) {
