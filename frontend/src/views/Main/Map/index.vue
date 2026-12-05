@@ -33,9 +33,9 @@
       </div>
       <div v-if="unlocated" class="map-tip-row">
         <span class="muted map-tip">
-          另有 {{ unlocated }} 张照片没有坐标（未开启定位、照片库没读到 EXIF，或手机浏览器上传时被系统隐藏 GPS），无法上图。
+          另有 {{ unlocated }} 张照片没有位置信息（拍照时未开启定位，或手机上传时系统没有保留位置），无法上图。
         </span>
-        <a-tooltip title="重新读取本人照片的本地原图或照片库 EXIF，补齐拍摄坐标">
+        <a-tooltip title="重新读取照片原图或照片库中的位置信息，补齐拍摄地点">
           <a-button size="small" :loading="geoRefreshing" @click="refreshGeo">
             重新识别位置
           </a-button>
@@ -263,7 +263,7 @@ async function refreshGeo() {
         `已重新识别 ${updatedTotal} 张照片的位置${remaining ? `，还有 ${remaining} 张未定位` : ''}`,
       )
     } else {
-      message.info('这些照片的原图或照片库中没有 GPS 信息，无法自动补位置')
+      message.info('这些照片的原图或照片库中没有位置信息，无法自动补位置')
     }
     await loadPoints()
   } catch {

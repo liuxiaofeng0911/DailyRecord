@@ -49,7 +49,7 @@
               <a-button
                 type="link"
                 size="small"
-                title="修改该用户的资料、角色与组织"
+                title="修改该用户的账号资料、角色与状态"
                 @click="openEdit(record)"
               >
                 编辑

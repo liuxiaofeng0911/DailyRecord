@@ -261,7 +261,7 @@ async function startBackfill() {
     if (!result.queued) {
       message.info('这个范围内没有需要补注释的素材')
     } else {
-      message.success(`已加入队列 ${result.queued} 项${result.skipped ? `，跳过 ${result.skipped} 项` : ''}`)
+      message.success(`已加入处理 ${result.queued} 项${result.skipped ? `，跳过 ${result.skipped} 项` : ''}`)
     }
     await refreshAiStatus()
     stopAiPolling()

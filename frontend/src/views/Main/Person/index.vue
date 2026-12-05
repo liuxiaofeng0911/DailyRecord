@@ -4,7 +4,7 @@
       <div>
         <h2 class="page-title">人物</h2>
         <p class="page-subtitle">
-          复用照片库（Immich）已识别的人脸，按人回看一起出现过的日子。
+          复用照片库已识别的人脸，按人回看一起出现过的日子。
         </p>
       </div>
       <div class="head-actions">
@@ -139,7 +139,7 @@
       @ok="saveRename"
     >
       <p class="muted rename-tip">
-        人名保存在本应用；照片库凭据有权限时会一并写回 Immich。
+        人名保存在本应用；照片库支持时会一并同步回照片库。
       </p>
       <a-input
         v-model:value="renameValue"
