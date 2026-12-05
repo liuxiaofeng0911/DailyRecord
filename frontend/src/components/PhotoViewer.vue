@@ -151,6 +151,7 @@
                 v-else-if="locationInfo.latitude != null"
                 :tile-url="mapConfig.tileUrl"
                 :attribution="mapConfig.attribution"
+                :coord-type="mapConfig.coordType"
                 :center="[locationInfo.latitude, locationInfo.longitude]"
                 :zoom="14"
                 height="300px"
@@ -223,7 +224,7 @@ const failed = ref(false)
 const locationOpen = ref(false)
 const locationInfo = ref(null)
 const locationLoading = ref(false)
-const mapConfig = reactive({ tileUrl: '', attribution: '' })
+const mapConfig = reactive({ tileUrl: '', attribution: '', coordType: 'gcj02' })
 
 const current = computed(() => props.photos[index.value] || null)
 const isVideo = computed(() => current.value?.mediaType === 'VIDEO')

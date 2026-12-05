@@ -105,6 +105,7 @@ DailyRecord/
 | `sh scripts/build.sh [版本号] [--check]` | 构建并启动；不指定版本号时递增补丁号 |
 | `sh scripts/update.sh [版本号]` | 拉取代码、重建并滚动更新 |
 | `sh scripts/backup.sh` | 备份（需 `BACKUP_PASSPHRASE`），产物 `backups/dailyrecord-<时间戳>.tar.gz.enc` |
+| `docker compose up -d backup` | 启用 compose 内置每日自动备份（默认 03:40，保留 7 份，口令放 `secrets/backup.pass`） |
 | `sh scripts/restore.sh <归档>` | 校验 `.sha256` 后解密恢复数据库与 `apidata` 卷；兼容旧版目录备份 |
 | `sh scripts/version.sh [--next｜--set X.Y.Z]` | 查看 / 计算 / 写入版本号 |
 | `python scripts/gen_keys.py` | 生成 RSA 密钥对 |

@@ -18,6 +18,10 @@ KEEP=7
 mkdir -p "$BACKUP_ROOT"
 
 # ---------- 口令 ----------
+# 未显式设置时，优先使用 compose 备份服务共用的 secrets/backup.pass
+if [ -z "${BACKUP_PASSPHRASE:-}" ] && [ -z "${BACKUP_PASSPHRASE_FILE:-}" ] && [ -f secrets/backup.pass ]; then
+    BACKUP_PASSPHRASE_FILE=secrets/backup.pass
+fi
 if [ -z "${BACKUP_PASSPHRASE:-}" ] && [ -n "${BACKUP_PASSPHRASE_FILE:-}" ] && [ -f "$BACKUP_PASSPHRASE_FILE" ]; then
     BACKUP_PASSPHRASE=$(tr -d '\r\n' < "$BACKUP_PASSPHRASE_FILE")
 fi
@@ -50,7 +54,8 @@ echo "==> 导出 PostgreSQL"
 $COMPOSE exec -T postgres pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB" > "$STAGE/diary.dump"
 
 echo "==> 备份本地数据（api 容器的 /data：上传件与预览图）"
-if $COMPOSE exec -T api tar -czf - -C /data . > "$STAGE/apidata.tar.gz" 2>/dev/null && [ -s "$STAGE/apidata.tar.gz" ]; then
+# MSYS_NO_PATHCONV 仅影响 Git Bash：避免把容器内 /data 转成 Windows 路径，Linux 上无副作用
+if MSYS_NO_PATHCONV=1 $COMPOSE exec -T api tar -czf - -C /data . > "$STAGE/apidata.tar.gz" 2>/dev/null && [ -s "$STAGE/apidata.tar.gz" ]; then
     :
 elif [ -d backend/data ]; then
     rm -f "$STAGE/apidata.tar.gz"
