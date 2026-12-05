@@ -29,6 +29,16 @@ MAX_EVENTS = 16
 AI_GENERATE_LIMIT = 6
 AI_TIME_BUDGET_SECONDS = 60
 EARTH_RADIUS_KM = 6371.0
+# 单个事件最多 21 天、跨度最多 45 天：长期全勤记录不能被合并成一个巨型事件
+MAX_EVENT_DAYS = 21
+MAX_EVENT_SPAN_DAYS = 45
+# 长期连续、缺少事件信号的日常记录不当作事件，避免每天打卡刷出一堆“事件”
+ROUTINE_MIN_DAYS = 14
+ROUTINE_PHOTOS_PER_DAY = 3.0
+ROUTINE_NOTE_CHARS_PER_DAY = 80
+# 送给 AI 的素材上限：按天均匀抽样再截断，避免上下文膨胀
+MATERIAL_SAMPLE_DAYS = 10
+MAX_EVENT_MATERIAL_CHARS = 3000
 # 单进程内只允许一个请求现场调 LLM，避免两个标签页同时排队拖住 Ollama
 _generation_lock = threading.Lock()
 
@@ -109,6 +119,22 @@ class EventCluster:
         )
 
     @property
+    def routine(self) -> bool:
+        """长期连续、没有旅行/事件标签/高密度照片的日常记录，不应当作事件。"""
+        if self.day_count < ROUTINE_MIN_DAYS:
+            return False
+        if any(day.event_tag for day in self.days):
+            return False
+        if len(self.cities) >= 2:
+            return False
+        note_length = sum(len(day.note) for day in self.days)
+        photos_per_day = self.photo_count / self.day_count
+        return (
+            photos_per_day < ROUTINE_PHOTOS_PER_DAY
+            and note_length < self.day_count * ROUTINE_NOTE_CHARS_PER_DAY
+        )
+
+    @property
     def signature(self) -> str:
         raw = "\n".join(day.material for day in self.days)
         key = f"{self.start_date}|{self.end_date}|{'/'.join(self.cities)}|{raw}"
@@ -128,7 +154,22 @@ class EventCluster:
         return title, summary[:80]
 
     def material(self) -> str:
-        return "\n\n".join(day.material for day in self.days)[:6000]
+        days = self.days
+        if len(days) > MATERIAL_SAMPLE_DAYS:
+            # 均匀抽样并保留首尾，避免只截到前几天的内容
+            indexes = sorted(
+                {
+                    round(index * (len(days) - 1) / (MATERIAL_SAMPLE_DAYS - 1))
+                    for index in range(MATERIAL_SAMPLE_DAYS)
+                }
+            )
+            days = [days[index] for index in indexes]
+        # 按天分配预算，保证抽样后的每天都能进入上下文，而不是只保留开头
+        budget = max((MAX_EVENT_MATERIAL_CHARS - 100) // max(len(days), 1), 80)
+        text = "\n\n".join(day.material[:budget] for day in days)
+        if len(text) > MAX_EVENT_MATERIAL_CHARS:
+            text = text[:MAX_EVENT_MATERIAL_CHARS].rstrip() + "\n（后面还有记录，已省略）"
+        return text
 
     def label(self) -> str:
         if self.start_date == self.end_date:
@@ -245,17 +286,43 @@ def _can_merge(previous: EventDay, current: EventDay) -> bool:
     return True
 
 
+def _split_segment(segment: list[EventDay]) -> list[EventCluster]:
+    """把过长的连续记录切成多个有上限的事件候选。"""
+    clusters: list[EventCluster] = []
+    current: list[EventDay] = []
+    for day in segment:
+        too_many = len(current) >= MAX_EVENT_DAYS
+        too_long = bool(current) and (day.day - current[0].day).days > MAX_EVENT_SPAN_DAYS
+        if current and (too_many or too_long):
+            clusters.append(EventCluster(days=current))
+            current = []
+        current.append(day)
+    if current:
+        clusters.append(EventCluster(days=current))
+    return clusters
+
+
 def build_clusters(db: Session, user_id: int, start: date, end: date) -> list[EventCluster]:
     days = _build_days(db, user_id, start, end)
-    clusters: list[EventCluster] = []
+    segments: list[list[EventDay]] = []
     for day in days:
-        if clusters and _can_merge(clusters[-1].days[-1], day):
-            clusters[-1].days.append(day)
+        if segments and _can_merge(segments[-1][-1], day):
+            segments[-1].append(day)
         else:
-            clusters.append(EventCluster(days=[day]))
-    worthy = [cluster for cluster in clusters if cluster.worthy]
-    worthy.sort(key=lambda cluster: (cluster.end_date, cluster.start_date), reverse=True)
-    return worthy[:MAX_EVENTS]
+            segments.append([day])
+    clusters: list[EventCluster] = []
+    for segment in segments:
+        # 整段长期日常记录直接跳过，避免切分后的零头又被当成事件
+        if EventCluster(days=segment).routine:
+            continue
+        # 长段里夹杂旅行时，只保留有事件信号的切片，日常切片不再刷屏
+        clusters.extend(
+            cluster
+            for cluster in _split_segment(segment)
+            if cluster.worthy and not cluster.routine
+        )
+    clusters.sort(key=lambda cluster: (cluster.end_date, cluster.start_date), reverse=True)
+    return clusters[:MAX_EVENTS]
 
 
 def _event_payload(cluster: EventCluster, title: str, summary: str, source: str) -> dict:
