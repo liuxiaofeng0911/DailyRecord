@@ -16,6 +16,11 @@ fi
 
 COMPOSE="docker compose"
 
+# 未显式设置时，优先使用 compose 备份服务共用的 secrets/backup.pass
+if [ -z "${BACKUP_PASSPHRASE:-}" ] && [ -z "${BACKUP_PASSPHRASE_FILE:-}" ] && [ -f secrets/backup.pass ]; then
+    BACKUP_PASSPHRASE_FILE=secrets/backup.pass
+fi
+
 # ---------- 定位备份内容：目录直接用，加密归档先解密到临时目录 ----------
 WORK_DIR=""
 SRC_DIR=""

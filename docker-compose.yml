@@ -49,6 +49,44 @@ services:
     networks:
       - backend
 
+  # 每日自动备份：直接读 postgres 与应用数据卷，产物落宿主 backups/，不依赖宿主 crontab
+  backup:
+    image: pgvector/pgvector:pg16
+    env_file:
+      - .env
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGUSER: ${POSTGRES_USER:-diary}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB:-diary}
+      BACKUP_DIR: /backups
+      BACKUP_KEEP: ${BACKUP_KEEP:-7}
+      BACKUP_AT: ${BACKUP_AT:-03:40}
+      BACKUP_PASSPHRASE_FILE: /run/secrets/backup.pass
+      TZ: ${TZ:-Asia/Shanghai}
+    volumes:
+      - apidata:/data:ro
+      - ./backups:/backups
+      - ./secrets:/run/secrets:ro
+      - ./.env:/config/.env:ro
+      - ./docker-compose.yml:/config/docker-compose.yml:ro
+      - ./VERSION:/config/VERSION:ro
+      - ./scripts/backup_container.sh:/usr/local/bin/backup-container.sh:ro
+    command: ["sh", "/usr/local/bin/backup-container.sh"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "test -s /run/secrets/backup.pass || test -n \"$$BACKUP_PASSPHRASE\""]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+    logging: *default-logging
+    networks:
+      - backend
+
   immich-db:
     image: ghcr.nju.edu.cn/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0
     environment:
