@@ -261,7 +261,14 @@ async def import_assets(
     db.flush()
     # 照片库已返回人脸结果时直接建立人物关联，避免再等到手动同步
     existing_persons = person_service.person_index(db, user.id)
-    for photo, people in zip(created, created_people):
+    # 照片与对应人脸结果应一一对应；数量不一致时留痕并按可对应部分继续，避免整批导入失败
+    if len(created) != len(created_people):
+        logger.warning(
+            "照片与人脸结果数量不一致，按较短一侧继续关联: photos=%s people=%s",
+            len(created),
+            len(created_people),
+        )
+    for photo, people in zip(created, created_people, strict=False):
         if people:
             person_service.link_people(db, user.id, photo, people, existing_persons)
     if entry is not None and created:
