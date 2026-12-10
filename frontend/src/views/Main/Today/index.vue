@@ -16,7 +16,7 @@
           <a-button @click="historyOpen = true">修改记录</a-button>
         </a-tooltip>
         <RefreshButton :last-updated="lastUpdated" :loading="loading" @refresh="manualRefresh" />
-        <a-tooltip title="删除这一天的文字、心情、标签与封面，照片会保留">
+        <a-tooltip title="删除这一天的文字、心情、标签、生活记录与封面，照片会保留">
           <a-button :disabled="!entry" @click="removeEntry">删除当天</a-button>
         </a-tooltip>
         <a-tooltip title="保存记录（快捷键 Ctrl/Cmd + S）">
@@ -45,6 +45,157 @@
             <span class="muted draft-tip">
               草稿只是开头：填入文本框后可随意删改，改完再点「保存」，不会自动写库。
             </span>
+          </div>
+        </section>
+
+        <section class="surface life-card">
+          <div class="row-between section-head">
+            <div>
+              <strong>生活记录</strong>
+              <span class="muted life-hint">加班、调休与影视，可选填，和正文一起保存</span>
+            </div>
+            <span class="muted life-hint">按制度折算后填天数</span>
+          </div>
+
+          <div class="life-block">
+            <button
+              type="button"
+              class="life-head"
+              :title="lifeOpen.overtime ? '收起加班填写区' : '展开加班填写区'"
+              @click="toggleLife('overtime')"
+            >
+              <span class="life-name">加班</span>
+              <span class="life-summary" :class="{ empty: !overtimeOn }">{{ overtimeSummary }}</span>
+              <span class="life-toggle">{{ lifeOpen.overtime ? '收起' : '展开' }}</span>
+            </button>
+            <div v-show="lifeOpen.overtime" class="life-body">
+              <div class="life-row">
+                <a-tooltip title="打开后填写当天加班天数；关闭并保存会删除当天加班记录">
+                  <label class="life-switch">
+                    <a-switch v-model:checked="overtimeOn" size="small" />
+                    <span>是否加班</span>
+                  </label>
+                </a-tooltip>
+                <a-input-number
+                  v-model:value="overtimeDays"
+                  :min="0.5"
+                  :max="2"
+                  :step="0.5"
+                  :precision="1"
+                  :disabled="!overtimeOn"
+                  addon-after="天"
+                  style="width: 140px"
+                  title="按公司制度折算后的加班天数，0.5 天步长"
+                />
+                <span class="life-rule">工作日满 4h = 0.5 天，周末满 7h = 1 天</span>
+              </div>
+              <a-input
+                v-model:value="overtimeNote"
+                :disabled="!overtimeOn"
+                :maxlength="2000"
+                placeholder="加班备注，可选（例如项目上线）"
+                title="补充说明加班做了什么，可留空"
+              />
+            </div>
+          </div>
+
+          <div class="life-block">
+            <button
+              type="button"
+              class="life-head"
+              :title="lifeOpen.comp ? '收起调休填写区' : '展开调休填写区'"
+              @click="toggleLife('comp')"
+            >
+              <span class="life-name">调休</span>
+              <span class="life-summary" :class="{ empty: !compOn }">{{ compSummary }}</span>
+              <span class="life-toggle">{{ lifeOpen.comp ? '收起' : '展开' }}</span>
+            </button>
+            <div v-show="lifeOpen.comp" class="life-body">
+              <div class="life-row">
+                <a-tooltip title="打开后填写当天调休天数；调休会消耗加班额度，关闭并保存会删除当天调休记录">
+                  <label class="life-switch">
+                    <a-switch v-model:checked="compOn" size="small" />
+                    <span>是否调休</span>
+                  </label>
+                </a-tooltip>
+                <a-input-number
+                  v-model:value="compDays"
+                  :min="0.5"
+                  :max="2"
+                  :step="0.5"
+                  :precision="1"
+                  :disabled="!compOn"
+                  addon-after="天"
+                  style="width: 140px"
+                  title="当天调休天数，0.5 天步长"
+                />
+              </div>
+              <a-input
+                v-model:value="compTitle"
+                :disabled="!compOn"
+                :maxlength="200"
+                placeholder="调休事由，可选（例如项目上线调休）"
+                title="填写调休原因，可留空"
+              />
+            </div>
+          </div>
+
+          <div class="life-block">
+            <button
+              type="button"
+              class="life-head"
+              :title="lifeOpen.media ? '收起影视填写区' : '展开影视填写区'"
+              @click="toggleLife('media')"
+            >
+              <span class="life-name">影视</span>
+              <span class="life-summary" :class="{ empty: !mediaItems.length }">{{ mediaSummary }}</span>
+              <span class="life-toggle">{{ lifeOpen.media ? '收起' : '展开' }}</span>
+            </button>
+            <div v-show="lifeOpen.media" class="life-body">
+              <div v-if="mediaItems.length" class="media-list">
+                <div v-for="(item, index) in mediaItems" :key="index" class="media-item">
+                  <div class="media-row">
+                    <a-input
+                      v-model:value="item.title"
+                      :maxlength="200"
+                      placeholder="影视名称"
+                      title="填写电影、剧集、动画或纪录片名称"
+                    />
+                    <a-select
+                      v-model:value="item.subType"
+                      :options="mediaTypeOptions"
+                      style="width: 110px"
+                      title="选择影视类型"
+                    />
+                    <a-rate
+                      v-model:value="item.rating"
+                      :count="5"
+                      title="评分 1-5 星，可留空"
+                    />
+                    <a-button
+                      danger
+                      type="text"
+                      size="small"
+                      title="移除这条影视记录"
+                      @click="removeMedia(index)"
+                    >
+                      移除
+                    </a-button>
+                  </div>
+                  <a-textarea
+                    v-model:value="item.note"
+                    :maxlength="2000"
+                    :auto-size="{ minRows: 1, maxRows: 4 }"
+                    placeholder="感受 / 影评，可选"
+                    title="写下观看感受或影评，可留空"
+                  />
+                </div>
+              </div>
+              <a-empty v-else description="还没有添加影视作品" />
+              <a-tooltip title="添加一条影视记录；同一天可以添加多部">
+                <a-button size="small" class="media-add" @click="addMedia">添加影视</a-button>
+              </a-tooltip>
+            </div>
           </div>
         </section>
 
@@ -287,7 +438,7 @@
 <script setup>
 import { Modal, message } from 'antdv-next'
 import dayjs from 'dayjs'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { useStore } from 'vuex'
 
@@ -314,6 +465,16 @@ const note = ref('')
 const mood = ref(null)
 const tags = ref([])
 const streak = ref(0)
+const overtimeOn = ref(false)
+const overtimeDays = ref(0.5)
+const overtimeNote = ref('')
+const overtimeId = ref(null)
+const compOn = ref(false)
+const compDays = ref(0.5)
+const compTitle = ref('')
+const compId = ref(null)
+const mediaItems = ref([])
+const lifeOpen = ref({ overtime: false, comp: false, media: false })
 const loading = ref(false)
 const saving = ref(false)
 const uploading = ref(false)
@@ -344,6 +505,24 @@ const uploadMaxMb = computed(() => store.state.auth.settings?.uploadMaxMb || 200
 const trashKeepDays = computed(() => store.state.auth.settings?.trashKeepDays || 30)
 const aiCaption = computed(() => store.state.auth.userInfo?.aiCaptionEnabled !== false)
 const aiEnabled = computed(() => Boolean(store.state.auth.settings?.aiEnabled))
+const overtimeSummary = computed(() =>
+  overtimeOn.value ? `加班 ${overtimeDays.value} 天` : '未记录',
+)
+const compSummary = computed(() => (compOn.value ? `调休 ${compDays.value} 天` : '未记录'))
+const mediaSummary = computed(() =>
+  mediaItems.value.length ? `已添加 ${mediaItems.value.length} 部` : '未记录',
+)
+const mediaTypeOptions = computed(() => {
+  const options = store.getters['dict/options']('RECORD_SUB_TYPE') || []
+  return options.length
+    ? options
+    : [
+        { label: '电影', value: 'MOVIE' },
+        { label: '剧集', value: 'TV' },
+        { label: '动画', value: 'ANIME' },
+        { label: '纪录片', value: 'DOCUMENTARY' },
+      ]
+})
 const draftHint = computed(() =>
   aiEnabled.value
     ? '把当天照片的 AI 注释汇总成 2-4 句话填进文本框；你改完再点保存，原正文不会被自动覆盖'
@@ -409,6 +588,85 @@ function toggleTag(name) {
     : [...tags.value, name]
 }
 
+function toggleLife(key) {
+  lifeOpen.value = { ...lifeOpen.value, [key]: !lifeOpen.value[key] }
+}
+
+function addMedia() {
+  mediaItems.value = [
+    ...mediaItems.value,
+    { id: null, title: '', subType: 'MOVIE', rating: 0, note: '' },
+  ]
+}
+
+function removeMedia(index) {
+  mediaItems.value = mediaItems.value.filter((_, itemIndex) => itemIndex !== index)
+}
+
+let applyingRecords = false
+
+function applyRecords(records = []) {
+  applyingRecords = true
+  nextTick(() => {
+    applyingRecords = false
+  })
+  const overtime = records.find((item) => item.category === 'OVERTIME')
+  overtimeId.value = overtime?.id || null
+  overtimeOn.value = Boolean(overtime)
+  overtimeDays.value = overtime ? Number(overtime.amount) || 0.5 : 0.5
+  overtimeNote.value = overtime?.note || ''
+
+  const comp = records.find((item) => item.category === 'COMP_LEAVE')
+  compId.value = comp?.id || null
+  compOn.value = Boolean(comp)
+  compDays.value = comp ? Number(comp.amount) || 0.5 : 0.5
+  compTitle.value = comp?.title || ''
+
+  mediaItems.value = records
+    .filter((item) => item.category === 'MEDIA')
+    .map((item) => ({
+      id: item.id || null,
+      title: item.title || '',
+      subType: item.subType || 'MOVIE',
+      rating: Number(item.extra?.rating) || 0,
+      note: item.note || '',
+    }))
+}
+
+function buildRecords() {
+  const records = []
+  if (overtimeOn.value && Number(overtimeDays.value) > 0) {
+    records.push({
+      id: overtimeId.value || undefined,
+      category: 'OVERTIME',
+      amount: Number(overtimeDays.value),
+      note: overtimeNote.value.trim() || null,
+    })
+  }
+  if (compOn.value && Number(compDays.value) > 0) {
+    records.push({
+      id: compId.value || undefined,
+      category: 'COMP_LEAVE',
+      amount: Number(compDays.value),
+      title: compTitle.value.trim() || null,
+    })
+  }
+  mediaItems.value.forEach((item, index) => {
+    const title = item.title.trim()
+    if (!title) return
+    records.push({
+      id: item.id || undefined,
+      category: 'MEDIA',
+      subType: item.subType,
+      title,
+      note: item.note.trim() || null,
+      extra: item.rating ? { rating: Number(item.rating) } : {},
+      sortNo: index,
+    })
+  })
+  return records
+}
+
 function openKeyword(keyword) {
   router.push({ path: '/Main/Search', query: { keyword } })
 }
@@ -423,10 +681,23 @@ async function loadTagData() {
   }
 }
 
-watch([note, mood, tags], () => {
-  saveDraft()
-  dirty.value = true
-})
+watch(
+  [note, mood, tags, overtimeOn, overtimeDays, overtimeNote, compOn, compDays, compTitle],
+  () => {
+    if (applyingRecords) return
+    saveDraft()
+    dirty.value = true
+  },
+)
+watch(
+  mediaItems,
+  () => {
+    if (applyingRecords) return
+    saveDraft()
+    dirty.value = true
+  },
+  { deep: true },
+)
 
 watch(
   () => route.query.date,
@@ -443,7 +714,12 @@ function saveDraft() {
   if (!user) return
   localStorage.setItem(
     draftKey(user.id, date.value),
-    JSON.stringify({ note: note.value, mood: mood.value, tags: tags.value }),
+    JSON.stringify({
+      note: note.value,
+      mood: mood.value,
+      tags: tags.value,
+      records: buildRecords(),
+    }),
   )
 }
 
@@ -476,6 +752,7 @@ async function load() {
     note.value = entryData?.note || ''
     mood.value = entryData?.mood || null
     tags.value = (entryData?.tags || []).map((tag) => tag.name)
+    applyRecords(entryData?.records || [])
 
     const attached = entryData?.photos || []
     const map = new Map()
@@ -483,10 +760,11 @@ async function load() {
     photos.value = [...map.values()]
 
     const draft = readDraft()
-    if (draft && !entryData?.note && draft.note) {
-      note.value = draft.note
+    if (draft && !entryData?.note && (draft.note || draft.records?.length)) {
+      note.value = draft.note || ''
       mood.value = draft.mood || mood.value
       tags.value = draft.tags?.length ? draft.tags : tags.value
+      if (draft.records?.length) applyRecords(draft.records)
       message.info('已恢复上次未保存的草稿')
     }
 
@@ -574,9 +852,11 @@ async function save() {
       photoIds: photos.value.map((photo) => photo.id),
       coverPhotoId: photos.value.find((photo) => photo.isCover)?.id || null,
       version: entry.value?.version,
+      records: buildRecords(),
     }
     const saved = await entryApi.save(payload)
     entry.value = saved
+    applyRecords(saved.records || [])
     photos.value = (saved.photos || []).concat(
       photos.value.filter((photo) => !saved.photos?.some((item) => item.id === photo.id)),
     )
@@ -754,7 +1034,7 @@ function removePhoto(photo) {
 function removeEntry() {
   Modal.confirm({
     title: '删除这一天的记录？',
-    content: '文字、标签与封面会删除，照片引用会保留。',
+    content: '文字、标签、生活记录与封面会删除，照片引用会保留。',
     okText: '删除',
     okType: 'danger',
     okButtonProps: { title: '确认删除当天记录' },
@@ -985,6 +1265,118 @@ onBeforeUnmount(() => {
   }
 }
 
+.life-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.life-hint {
+  margin-left: 8px;
+  font-size: 12px;
+}
+
+.life-block {
+  border: 1px solid var(--app-border);
+  border-radius: var(--radius-control);
+  background: var(--app-bg-elevated);
+  overflow: hidden;
+}
+
+.life-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: none;
+  background: transparent;
+  color: var(--app-text-1);
+  cursor: pointer;
+  text-align: left;
+}
+
+.life-name {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.life-summary {
+  color: var(--app-primary);
+  font-size: 12px;
+
+  &.empty {
+    color: var(--app-text-3);
+  }
+}
+
+.life-toggle {
+  margin-left: auto;
+  color: var(--app-primary);
+  font-size: 12px;
+}
+
+.life-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 12px 12px;
+}
+
+.life-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.life-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--app-text-2);
+  cursor: pointer;
+  user-select: none;
+}
+
+.life-rule {
+  font-size: 11px;
+  color: var(--app-text-3);
+  line-height: 1.6;
+}
+
+.media-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.media-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--app-bg-body);
+}
+
+.media-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+
+  :deep(.ant-input) {
+    flex: 1;
+    min-width: 140px;
+  }
+}
+
+.media-add {
+  align-self: flex-start;
+}
+
 .photo-hint {
   margin-left: 8px;
   font-size: 12px;
@@ -1022,6 +1414,22 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 768px) {
+  .life-hint {
+    display: block;
+    margin: 4px 0 0;
+  }
+
+  .life-row,
+  .media-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .life-row :deep(.ant-input-number),
+  .media-row :deep(.ant-select) {
+    width: 100% !important;
+  }
+
   .ai-toggle {
     padding: 0 2px;
     font-size: 12px;

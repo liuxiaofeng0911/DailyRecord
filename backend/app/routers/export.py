@@ -61,7 +61,11 @@ def export_entries(
                 DailyEntry.entry_date >= start,
                 DailyEntry.entry_date <= end,
             )
-            .options(selectinload(DailyEntry.tags), selectinload(DailyEntry.photos))
+            .options(
+                selectinload(DailyEntry.tags),
+                selectinload(DailyEntry.photos),
+                selectinload(DailyEntry.records),
+            )
             .order_by(DailyEntry.entry_date.asc())
         ).unique()
     )
@@ -80,6 +84,21 @@ def export_entries(
                     "photos": [
                         _photo_json(photo, payload.include_captions, payload.include_asset_ids)
                         for photo in active_photos(list(entry.photos))
+                    ],
+                    "records": [
+                        {
+                            "id": str(record.id),
+                            "category": record.category,
+                            "subType": record.sub_type,
+                            "title": record.title,
+                            "amount": float(record.amount) if record.amount is not None else None,
+                            "unit": record.unit,
+                            "note": record.note,
+                            "extra": record.extra or {},
+                        }
+                        for record in sorted(
+                            entry.records, key=lambda item: (item.sort_no or 0, item.id)
+                        )
                     ],
                 }
                 for entry in entries
@@ -101,6 +120,21 @@ def export_entries(
                 lines.append("")
             if entry.note:
                 lines.append(entry.note)
+                lines.append("")
+            for record in sorted(entry.records, key=lambda item: (item.sort_no or 0, item.id)):
+                if record.category == "OVERTIME":
+                    text = f"加班 {float(record.amount or 0):g} 天"
+                elif record.category == "COMP_LEAVE":
+                    text = f"调休 {float(record.amount or 0):g} 天"
+                else:
+                    text = f"{record.sub_type or '影视'}《{record.title or ''}》"
+                rating = (record.extra or {}).get("rating")
+                if rating:
+                    text += f" {rating} 星"
+                if record.note:
+                    text += f"：{record.note}"
+                lines.append(f"- {text}")
+            if entry.records:
                 lines.append("")
             for photo in active_photos(list(entry.photos)):
                 caption = photo.media_type

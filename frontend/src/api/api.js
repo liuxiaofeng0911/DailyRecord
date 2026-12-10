@@ -61,6 +61,7 @@ export const personApi = {
 
 export const statsApi = {
   overview: (year) => Post('/stats/overview', { year }),
+  category: (payload) => Post('/stats/category', payload),
 }
 
 export const mapApi = {

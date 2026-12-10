@@ -112,6 +112,11 @@
               </header>
               <p v-if="item.note" class="share-note">{{ item.note }}</p>
               <p v-else class="muted share-note">这天没有文字内容</p>
+              <div v-if="item.records?.length" class="share-records">
+                <span v-for="record in item.records" :key="record.id" class="share-record">
+                  {{ recordText(record) }}
+                </span>
+              </div>
               <div v-if="item.tags?.length" class="share-tags">
                 <a-tag v-for="tag in item.tags" :key="tag.id">#{{ tag.name }}</a-tag>
               </div>
@@ -183,6 +188,16 @@ const memberOptions = computed(() =>
     .filter((row) => row.id !== myId.value)
     .map((row) => ({ value: row.id, label: `${row.username}（${row.userid}）` })),
 )
+
+function recordText(record) {
+  if (record.category === 'OVERTIME') return `加班 ${Number(record.amount || 0)} 天`
+  if (record.category === 'COMP_LEAVE') return `调休 ${Number(record.amount || 0)} 天`
+  const type = { MOVIE: '电影', TV: '剧集', ANIME: '动画', DOCUMENTARY: '纪录片' }[
+    record.subType
+  ] || '影视'
+  const rating = record.extra?.rating ? ` · ${record.extra.rating} 星` : ''
+  return `${type}《${record.title || ''}》${rating}`
+}
 
 function buildEntriesPayload() {
   const payload = {
@@ -368,6 +383,22 @@ onMounted(async () => {
   white-space: pre-wrap;
   word-break: break-word;
   color: var(--app-text-1);
+}
+
+.share-records {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.share-record {
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--app-primary-weak);
+  color: var(--app-primary);
+  font-size: 12px;
+  line-height: 18px;
 }
 
 .share-tags {

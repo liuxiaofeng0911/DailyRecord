@@ -34,6 +34,7 @@ from ..services.entry_service import (
     resolve_tags,
 )
 from ..services.ollama import OllamaError, draft_day
+from ..services.record_service import normalize_records, replace_records, serialize_records
 from ..services.timeutil import now_shanghai, today_shanghai
 
 logger = logging.getLogger(__name__)
@@ -49,7 +50,11 @@ def _load_entry(db: Session, user_id: int, entry_date: date) -> DailyEntry | Non
     return db.scalars(
         select(DailyEntry)
         .where(DailyEntry.user_id == user_id, DailyEntry.entry_date == entry_date)
-        .options(selectinload(DailyEntry.tags), selectinload(DailyEntry.photos))
+        .options(
+            selectinload(DailyEntry.tags),
+            selectinload(DailyEntry.photos),
+            selectinload(DailyEntry.records),
+        )
     ).first()
 
 
@@ -57,7 +62,11 @@ def _load_by_id(db: Session, user_id: int, entry_id: int) -> DailyEntry | None:
     return db.scalars(
         select(DailyEntry)
         .where(DailyEntry.id == entry_id, DailyEntry.user_id == user_id)
-        .options(selectinload(DailyEntry.tags), selectinload(DailyEntry.photos))
+        .options(
+            selectinload(DailyEntry.tags),
+            selectinload(DailyEntry.photos),
+            selectinload(DailyEntry.records),
+        )
     ).first()
 
 
@@ -74,6 +83,7 @@ def _serialize(entry: DailyEntry, changed_fields: list[str] | None = None) -> En
                 active_photos(list(entry.photos)), key=lambda item: item.taken_at or now_shanghai()
             )
         ],
+        records=serialize_records(list(entry.records)),
         version=entry.version or 0,
         update_time=entry.update_time,
         changed_fields=changed_fields or [],
@@ -178,7 +188,11 @@ def list_entries(
         select(func.count()).select_from(base.order_by(None).subquery())
     ) or 0
     rows = db.scalars(
-        base.options(selectinload(DailyEntry.tags), selectinload(DailyEntry.photos))
+        base.options(
+            selectinload(DailyEntry.tags),
+            selectinload(DailyEntry.photos),
+            selectinload(DailyEntry.records),
+        )
         .order_by(DailyEntry.entry_date.desc())
         .offset((page_number - 1) * page_size)
         .limit(page_size)
@@ -267,7 +281,7 @@ def save_entry(
     else:
         if payload.version is not None and int(payload.version) != int(entry.version or 0):
             raise ApiError(codes.VERSION_CONFLICT, "记录已被修改，请刷新后重试")
-        before = audit.entry_snapshot(entry, list(entry.photos))
+        before = audit.entry_snapshot(entry, list(entry.photos), list(entry.records))
 
     if payload.note is not None:
         entry.note = payload.note.strip()
@@ -296,8 +310,16 @@ def save_entry(
             clear_cover(db, entry.id)
             cover.is_cover = True
 
-    entry.version = int(entry.version or 0) + 1
     entry.update_user = user.userid
+    if payload.records is not None:
+        replace_records(
+            db,
+            user.id,
+            entry,
+            normalize_records(db, user.id, entry, payload.records),
+        )
+
+    entry.version = int(entry.version or 0) + 1
     entry.update_time = now_shanghai()
     db.flush()
 
@@ -355,6 +377,7 @@ def delete_entry(
             "mood": entry.mood,
             "tags": [tag.name for tag in entry.tags],
             "photoCount": len(photos),
+            "recordCount": len(entry.records),
         }
     ]
     audit.add_log(

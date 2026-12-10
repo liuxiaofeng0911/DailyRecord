@@ -1,4 +1,4 @@
-from .entry import DailyEntry, EntryEmbedding, Tag, entry_tag
+from .entry import DailyEntry, DailyRecordItem, EntryEmbedding, Tag, entry_tag
 from .event import DailyEvent
 from .immich import ImmichCredential
 from .ops import ChangeLog, InviteCode, JobRun, LoginLog, UserSession
@@ -23,6 +23,7 @@ __all__ = [
     "ComUser",
     "DailyEntry",
     "DailyEvent",
+    "DailyRecordItem",
     "DailySummary",
     "EntryEmbedding",
     "GeneralCode",

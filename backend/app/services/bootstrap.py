@@ -23,6 +23,13 @@ DICT_SEEDS: dict[str, list[tuple[str, str]]] = {
         ("焦虑", "焦虑"),
     ],
     "MEDIA_TYPE": [("IMAGE", "图片"), ("VIDEO", "视频")],
+    "RECORD_CATEGORY": [("OVERTIME", "加班"), ("COMP_LEAVE", "调休"), ("MEDIA", "影视")],
+    "RECORD_SUB_TYPE": [
+        ("MOVIE", "电影"),
+        ("TV", "剧集"),
+        ("ANIME", "动画"),
+        ("DOCUMENTARY", "纪录片"),
+    ],
     "TAG_KIND": [("tag", "标签"), ("event", "事件"), ("type", "类型"), ("person", "人物")],
     "PERIOD_TYPE": [("week", "周"), ("month", "月"), ("year", "年")],
     "REGISTER_MODE": [("CLOSED", "关闭"), ("OPEN", "开放"), ("INVITE", "邀请码")],

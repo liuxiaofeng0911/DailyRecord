@@ -7,9 +7,22 @@ from datetime import date, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from ..models import DailyEntry, Tag, entry_tag
+from ..models import DailyEntry, DailyRecordItem, Tag, entry_tag
 from .entry_service import active_photos
+from .record_service import (
+    CATEGORY_COMP_LEAVE,
+    CATEGORY_MEDIA,
+    CATEGORY_OVERTIME,
+    RECORD_CATEGORIES,
+)
 from .timeutil import today_shanghai
+
+MEDIA_LABELS = {
+    "MOVIE": "电影",
+    "TV": "剧集",
+    "ANIME": "动画",
+    "DOCUMENTARY": "纪录片",
+}
 
 
 def compute_streaks(days: set[date]) -> tuple[int, int]:
@@ -169,4 +182,178 @@ def overview(db: Session, user_id: int, start: date, end: date) -> dict:
         "topTags": top_tags(db, user_id, start, end),
         "moods": mood_distribution(entries),
         "recentDays": recent_days(db, user_id),
+    }
+
+
+def _category_balance(db: Session, user_id: int) -> float:
+    """全量加班与调休的差值，仅作参考，不受年份 / 区间筛选影响。"""
+    overtime = db.scalar(
+        select(func.coalesce(func.sum(DailyRecordItem.amount), 0)).where(
+            DailyRecordItem.user_id == user_id,
+            DailyRecordItem.category == CATEGORY_OVERTIME,
+        )
+    )
+    leave = db.scalar(
+        select(func.coalesce(func.sum(DailyRecordItem.amount), 0)).where(
+            DailyRecordItem.user_id == user_id,
+            DailyRecordItem.category == CATEGORY_COMP_LEAVE,
+        )
+    )
+    return round(float(overtime or 0) - float(leave or 0), 2)
+
+
+def _record_value(row: DailyRecordItem, category: str) -> float:
+    if category == CATEGORY_MEDIA:
+        return 1.0
+    return float(row.amount or 0)
+
+
+def category_stats(db: Session, user_id: int, category: str, start: date, end: date) -> dict:
+    """按类别聚合；加班 / 调休按天，影视按作品数，不跨类别混算。"""
+    if category not in RECORD_CATEGORIES:
+        raise ValueError("unknown category")
+
+    items = list(
+        db.scalars(
+            select(DailyRecordItem)
+            .where(
+                DailyRecordItem.user_id == user_id,
+                DailyRecordItem.category == category,
+                DailyRecordItem.entry_date >= start,
+                DailyRecordItem.entry_date <= end,
+            )
+            .order_by(DailyRecordItem.entry_date.asc(), DailyRecordItem.sort_no, DailyRecordItem.id)
+        ).all()
+    )
+
+    day_values: dict[date, dict] = defaultdict(lambda: {"amount": 0.0, "count": 0})
+    month_values: dict[int, dict] = defaultdict(lambda: {"amount": 0.0, "count": 0})
+    month_days: dict[int, set[date]] = defaultdict(set)
+    for row in items:
+        value = _record_value(row, category)
+        day_values[row.entry_date]["amount"] += value
+        day_values[row.entry_date]["count"] += 1
+        month_values[row.entry_date.month]["amount"] += value
+        month_values[row.entry_date.month]["count"] += 1
+        month_days[row.entry_date.month].add(row.entry_date)
+
+    months = []
+    for month in range(1, 13):
+        values = month_values.get(month, {"amount": 0.0, "count": 0})
+        months.append(
+            {
+                "month": month,
+                "days": len(month_days.get(month, set())),
+                "amount": round(values["amount"], 2),
+                "count": values["count"],
+                "daysInMonth": calendar_module.monthrange(start.year, month)[1],
+            }
+        )
+
+    if category == CATEGORY_MEDIA:
+        grouped: dict[str, dict] = defaultdict(lambda: {"count": 0, "amount": 0})
+        for row in items:
+            name = MEDIA_LABELS.get(row.sub_type or "", "其他")
+            grouped[name]["count"] += 1
+            grouped[name]["amount"] += 1
+        breakdown = [
+            {"name": name, "count": value["count"], "amount": value["amount"]}
+            for name, value in grouped.items()
+        ]
+    else:
+        breakdown = [
+            {
+                "name": f"{month} 月",
+                "count": int(values["count"] > 0),
+                "amount": round(values["amount"], 2),
+            }
+            for month, values in sorted(month_values.items())
+        ]
+
+    today = today_shanghai()
+    recent_start = today - timedelta(days=29)
+    recent_values: dict[date, dict] = defaultdict(lambda: {"amount": 0.0, "count": 0})
+    for row in db.scalars(
+        select(DailyRecordItem).where(
+            DailyRecordItem.user_id == user_id,
+            DailyRecordItem.category == category,
+            DailyRecordItem.entry_date >= recent_start,
+            DailyRecordItem.entry_date <= today,
+        )
+    ).all():
+        recent_values[row.entry_date]["amount"] += _record_value(row, category)
+        recent_values[row.entry_date]["count"] += 1
+    recent = [
+        {
+            "date": (recent_start + timedelta(days=offset)).isoformat(),
+            "amount": round(recent_values[(recent_start + timedelta(days=offset))]["amount"], 2),
+            "count": recent_values[(recent_start + timedelta(days=offset))]["count"],
+        }
+        for offset in range(30)
+    ]
+
+    days = [
+        {
+            "date": day.isoformat(),
+            "hasEntry": True,
+            "amount": round(values["amount"], 2),
+            "count": values["count"],
+        }
+        for day, values in sorted(day_values.items())
+    ]
+
+    if category == CATEGORY_MEDIA:
+        total_amount = len(items)
+    else:
+        total_amount = round(sum(_record_value(row, category) for row in items), 2)
+    top_titles = []
+    ratings = []
+    if category == CATEGORY_MEDIA:
+        title_counter = Counter((row.title or "").strip() for row in items if (row.title or "").strip())
+        top_titles = [{"title": title, "count": count} for title, count in title_counter.most_common(8)]
+        rating_counter = Counter(
+            int((row.extra or {}).get("rating"))
+            for row in items
+            if (row.extra or {}).get("rating")
+        )
+        ratings = [
+            {"score": score, "count": rating_counter.get(score, 0)} for score in range(1, 6)
+        ]
+
+    recent_items = [
+        {
+            "id": str(row.id),
+            "date": row.entry_date.isoformat(),
+            "category": row.category,
+            "subType": row.sub_type,
+            "title": row.title,
+            "amount": float(row.amount) if row.amount is not None else None,
+            "note": row.note or "",
+            "rating": (row.extra or {}).get("rating"),
+        }
+        for row in sorted(
+            items,
+            key=lambda item: (item.entry_date, item.sort_no or 0, item.id),
+            reverse=True,
+        )[:20]
+    ]
+
+    return {
+        "category": category,
+        "unit": "count" if category == CATEGORY_MEDIA else "d",
+        "totals": {
+            "days": len(day_values),
+            "items": len(items),
+            "amount": total_amount,
+            "compLeaveBalance": _category_balance(db, user_id)
+            if category in (CATEGORY_OVERTIME, CATEGORY_COMP_LEAVE)
+            else None,
+        },
+        "months": months,
+        "breakdown": breakdown,
+        "days": days,
+        "recent": recent,
+        "recentItems": recent_items,
+        "topTitles": top_titles,
+        "ratings": ratings,
     }

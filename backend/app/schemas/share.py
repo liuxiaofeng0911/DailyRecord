@@ -3,7 +3,7 @@ from datetime import date
 from pydantic import Field
 
 from .common import CamelModel, DateStr, StrId
-from .entry import PhotoOut, TagOut
+from .entry import PhotoOut, RecordItemOut, TagOut
 
 
 class ShareMembersRequest(CamelModel):
@@ -37,6 +37,7 @@ class SharedEntryOut(CamelModel):
     mood: str | None = None
     tags: list[TagOut] = Field(default_factory=list)
     photos: list[PhotoOut] = Field(default_factory=list)
+    records: list[RecordItemOut] = Field(default_factory=list)
     user_id: StrId
     userid: str = ""
     username: str = ""

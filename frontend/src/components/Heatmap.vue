@@ -36,6 +36,9 @@ import { computed } from 'vue'
 const props = defineProps({
   year: { type: Number, required: true },
   days: { type: Array, default: () => [] },
+  valueKey: { type: String, default: 'photos' },
+  valueUnit: { type: String, default: '张照片' },
+  emptyLabel: { type: String, default: '无记录' },
 })
 defineEmits(['select'])
 
@@ -54,18 +57,19 @@ const weeks = computed(() => {
     const dateStr = cursor.format('YYYY-MM-DD')
     const inYear = cursor.year() === props.year
     const record = dayMap.get(dateStr)
-    const photos = record?.photos || 0
+    const value = Number(record?.[props.valueKey] || 0)
     let level = 0
-    if (photos >= 3) level = 3
-    else if (photos === 2) level = 2
-    else if (photos === 1) level = 1
+    if (value >= 3) level = 3
+    else if (value >= 2) level = 2
+    else if (value > 0) level = 1
+    const valueText = `${value} ${props.valueUnit}`
     currentWeek.push({
       date: dateStr,
       inYear,
       level,
       isToday: dateStr === todayStr,
       title: inYear
-        ? `${dateStr}${record ? ` · ${photos} 张照片${record.mood ? ` · ${record.mood}` : ''}` : ' · 无记录'}`
+        ? `${dateStr}${record ? ` · ${valueText}${record.mood ? ` · ${record.mood}` : ''}` : ` · ${props.emptyLabel}`}`
         : '',
     })
     if (currentWeek.length === 7) {

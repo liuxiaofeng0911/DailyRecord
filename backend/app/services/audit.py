@@ -8,7 +8,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..deps import UserContext
-from ..models import ChangeLog, DailyEntry, Photo
+from ..models import ChangeLog, DailyEntry, DailyRecordItem, Photo
+from .record_service import record_summary
 from .timeutil import DATETIME_FMT, now_shanghai
 
 MAX_TEXT_PIECE = 2000
@@ -75,7 +76,21 @@ def photos_change(before: list[str], after: list[str]) -> dict | None:
     return {"field": "photos", "op": "update", "added": added, "removed": removed}
 
 
-def entry_snapshot(entry: DailyEntry, photos: list[Photo]) -> dict:
+def records_snapshot(records: list[DailyRecordItem]) -> dict[str, list[dict]]:
+    """按类别归组，保留 ID 以便区分新增、删除与修改。"""
+    grouped: dict[str, list[dict]] = {}
+    for row in sorted(records, key=lambda item: (item.category, item.sort_no or 0, item.id)):
+        grouped.setdefault(row.category, []).append(
+            {"id": str(row.id), "text": record_summary(row)}
+        )
+    return grouped
+
+
+def entry_snapshot(
+    entry: DailyEntry,
+    photos: list[Photo],
+    records: list[DailyRecordItem] | None = None,
+) -> dict:
     active = [photo for photo in photos if photo.deleted_at is None]
     cover = next((str(photo.id) for photo in active if photo.is_cover), None)
     return {
@@ -84,6 +99,7 @@ def entry_snapshot(entry: DailyEntry, photos: list[Photo]) -> dict:
         "tags": [tag.name for tag in entry.tags],
         "photos": [str(photo.id) for photo in active],
         "cover": cover,
+        "records": records_snapshot(records or []),
     }
 
 
@@ -96,7 +112,36 @@ def snapshot_from_db(db: Session, entry: DailyEntry) -> dict:
             )
         )
     )
-    return entry_snapshot(entry, photos)
+    records = list(
+        db.scalars(select(DailyRecordItem).where(DailyRecordItem.entry_id == entry.id)).all()
+    )
+    return entry_snapshot(entry, photos, records)
+
+
+def _records_changes(before: dict[str, list[dict]], after: dict[str, list[dict]]) -> list[dict]:
+    changes: list[dict] = []
+    for category in sorted(set(before) | set(after)):
+        old_rows = {item["id"]: item["text"] for item in before.get(category, [])}
+        new_rows = {item["id"]: item["text"] for item in after.get(category, [])}
+        added = [text for record_id, text in new_rows.items() if record_id not in old_rows]
+        removed = [text for record_id, text in old_rows.items() if record_id not in new_rows]
+        updated = [
+            new_rows[record_id]
+            for record_id in new_rows
+            if record_id in old_rows and old_rows[record_id] != new_rows[record_id]
+        ]
+        if not added and not removed and not updated:
+            continue
+        changes.append(
+            {
+                "field": f"records:{category}",
+                "op": "update",
+                "added": added,
+                "removed": removed,
+                "updated": updated,
+            }
+        )
+    return changes
 
 
 def _create_changes(before: dict, after: dict) -> list[dict]:
@@ -117,6 +162,15 @@ def _create_changes(before: dict, after: dict) -> list[dict]:
         changes.append({"field": "tags", "op": "add", "added": list(after["tags"])})
     if after["photos"]:
         changes.append({"field": "photos", "op": "add", "added": list(after["photos"])})
+    for category, rows in (after.get("records") or {}).items():
+        if rows:
+            changes.append(
+                {
+                    "field": f"records:{category}",
+                    "op": "add",
+                    "added": [item["text"] for item in rows],
+                }
+            )
     return changes
 
 
@@ -134,6 +188,7 @@ def diff_entry(before: dict | None, after: dict, created: bool) -> tuple[list[di
             tag_change(before["tags"], after["tags"]),
             photos_change(before["photos"], after["photos"]),
             replace_change("cover", before["cover"], after["cover"]),
+            *_records_changes(before.get("records") or {}, after.get("records") or {}),
         )
         if change is not None
     ]

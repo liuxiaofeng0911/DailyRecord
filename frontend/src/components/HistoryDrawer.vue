@@ -61,6 +61,18 @@
                   －{{ change.removed.length }} 张
                 </span>
               </template>
+              <template v-else-if="change.field?.startsWith('records:')">
+                <span class="field">{{ recordFieldLabel(change.field) }}</span>
+                <span v-if="change.added?.length" class="add">
+                  ＋{{ change.added.join('；') }}
+                </span>
+                <span v-if="change.removed?.length" class="remove">
+                  －{{ change.removed.join('；') }}
+                </span>
+                <span v-if="change.updated?.length" class="muted">
+                  改为 {{ change.updated.join('；') }}
+                </span>
+              </template>
               <template v-else-if="change.before !== undefined || change.after !== undefined">
                 <span class="field">{{ fieldLabel(change.field) }}</span>
                 <span v-if="change.after !== undefined" class="muted">→ {{ change.after ?? '无' }}</span>
@@ -151,6 +163,16 @@ function fieldLabel(field) {
   return labels[field] || field
 }
 
+function recordFieldLabel(field) {
+  const category = (field || '').split(':')[1]
+  const labels = {
+    OVERTIME: '加班',
+    COMP_LEAVE: '调休',
+    MEDIA: '影视',
+  }
+  return labels[category] || '生活记录'
+}
+
 function changeText(change) {
   if (change.op === 'trash') return '移入回收站'
   if (change.op === 'restore') return '从回收站恢复'
@@ -160,6 +182,7 @@ function changeText(change) {
     if (change.noteLength) parts.push(`正文 ${change.noteLength} 字`)
     if (change.tags?.length) parts.push(`${change.tags.length} 个标签`)
     if (change.photoCount) parts.push(`${change.photoCount} 张照片`)
+    if (change.recordCount) parts.push(`${change.recordCount} 条生活记录`)
     return parts.join(' · ') || '已删除'
   }
   return ''

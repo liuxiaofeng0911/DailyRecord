@@ -2,11 +2,13 @@ from datetime import date
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
+    JSON,
     BigInteger,
     Column,
     Date,
     ForeignKey,
     Integer,
+    Numeric,
     String,
     Table,
     Text,
@@ -39,6 +41,33 @@ class DailyEntry(CommonFields, Base):
     photos: Mapped[list["Photo"]] = relationship(  # noqa: F821
         back_populates="entry", order_by="Photo.taken_at"
     )
+    records: Mapped[list["DailyRecordItem"]] = relationship(
+        back_populates="entry",
+        cascade="all, delete-orphan",
+        order_by="DailyRecordItem.sort_no, DailyRecordItem.id",
+    )
+
+
+class DailyRecordItem(CommonFields, Base):
+    """挂在当天记录下的类别化生活记录：加班 / 调休 / 影视。"""
+
+    __tablename__ = "daily_record_item"
+
+    user_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    entry_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("daily_entry.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    entry_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    category: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    sub_type: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    title: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    amount: Mapped[float | None] = mapped_column(Numeric(6, 2), nullable=True)
+    unit: Mapped[str] = mapped_column(String(8), nullable=False, default="d")
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    extra: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    sort_no: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+    entry: Mapped[DailyEntry] = relationship(back_populates="records")
 
 
 class Tag(CommonFields, Base):
