@@ -11,7 +11,7 @@ from datetime import date
 from sqlalchemy import String, cast, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from ..models import DailyEntry, Photo, Tag
+from ..models import DailyEntry, DailyRecordItem, Photo, Tag
 from . import embedding
 from .ollama import OllamaError
 
@@ -82,11 +82,22 @@ def _base_filters(
     return filters
 
 
+def _record_keyword_hits(user_id: int, like: str):
+    return select(DailyRecordItem.entry_id).where(
+        DailyRecordItem.user_id == user_id,
+        or_(
+            DailyRecordItem.title.ilike(like),
+            DailyRecordItem.note.ilike(like),
+        ),
+    )
+
+
 def _keyword_where(user_id: int, text: str):
     like = f"%{text}%"
     return or_(
         DailyEntry.note.ilike(like),
         DailyEntry.id.in_(_photo_keyword_hits(user_id, like)),
+        DailyEntry.id.in_(_record_keyword_hits(user_id, like)),
     )
 
 
@@ -107,7 +118,11 @@ def _load(db: Session, entry_ids: list[int]) -> dict[int, DailyEntry]:
         db.scalars(
             select(DailyEntry)
             .where(DailyEntry.id.in_(entry_ids))
-            .options(selectinload(DailyEntry.tags), selectinload(DailyEntry.photos))
+            .options(
+                selectinload(DailyEntry.tags),
+                selectinload(DailyEntry.photos),
+                selectinload(DailyEntry.records),
+            )
         )
         .unique()
         .all()
@@ -144,7 +159,11 @@ def search_entries(
     total = db.scalar(select(func.count()).select_from(stmt.order_by(None).subquery())) or 0
     rows = (
         db.scalars(
-            stmt.options(selectinload(DailyEntry.tags), selectinload(DailyEntry.photos))
+            stmt.options(
+                selectinload(DailyEntry.tags),
+                selectinload(DailyEntry.photos),
+                selectinload(DailyEntry.records),
+            )
             .order_by(DailyEntry.entry_date.desc())
             .offset((page_number - 1) * page_size)
             .limit(page_size)

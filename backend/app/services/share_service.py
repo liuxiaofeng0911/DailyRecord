@@ -18,9 +18,10 @@ from ..models import (
     UserRole,
 )
 from ..schemas.entry import PhotoOut, TagOut
-from ..schemas.share import MyShareOrgOut, ShareConfigOut, ShareMemberOut, SharedEntryOut
+from ..schemas.share import MyShareOrgOut, ShareConfigOut, SharedEntryOut, ShareMemberOut
 from .auth_service import role_code_of
 from .entry_service import active_photos
+from .record_service import serialize_records
 from .timeutil import now_shanghai
 
 RULE_ALLOW = "ALLOW"
@@ -312,7 +313,11 @@ def _entries_page(
     total = db.scalar(select(func.count()).select_from(stmt.order_by(None).subquery())) or 0
     rows = (
         db.scalars(
-            stmt.options(selectinload(DailyEntry.tags), selectinload(DailyEntry.photos))
+            stmt.options(
+                selectinload(DailyEntry.tags),
+                selectinload(DailyEntry.photos),
+                selectinload(DailyEntry.records),
+            )
             .order_by(DailyEntry.entry_date.desc(), DailyEntry.user_id.asc())
             .offset((page_number - 1) * page_size)
             .limit(page_size)
@@ -341,6 +346,7 @@ def _entries_page(
                         key=lambda item: item.taken_at or now_shanghai(),
                     )
                 ],
+                records=serialize_records(list(entry.records)),
                 user_id=entry.user_id,
                 userid=author.userid if author else "",
                 username=(author.username or author.userid) if author else "",

@@ -130,6 +130,12 @@
           </p>
           <p v-else class="card-note muted">这一天没有留下文字</p>
 
+          <div v-if="item.records?.length" class="card-records">
+            <span v-for="record in item.records" :key="record.id" class="card-record">
+              {{ recordLabel(record) }}
+            </span>
+          </div>
+
           <div v-if="item.matchedPhotos.length" class="card-captions">
             <p v-for="photo in item.matchedPhotos" :key="photo.id" class="caption-line">
               <span class="caption-label">{{ photo.mediaType === 'VIDEO' ? '视频' : '照片' }}</span>
@@ -239,6 +245,15 @@ const hasFilters = computed(() =>
 const cards = computed(() =>
   entries.value.map((item) => ({ ...item, matchedPhotos: matchedPhotos(item) })),
 )
+
+function recordLabel(record) {
+  if (record.category === 'OVERTIME') return `加班 ${Number(record.amount || 0)} 天`
+  if (record.category === 'COMP_LEAVE') return `调休 ${Number(record.amount || 0)} 天`
+  const type = { MOVIE: '电影', TV: '剧集', ANIME: '动画', DOCUMENTARY: '纪录片' }[
+    record.subType
+  ] || '影视'
+  return `${type}《${record.title || ''}》`
+}
 
 function matchedPhotos(item) {
   const keyword = filters.keyword.trim().toLowerCase()
@@ -562,6 +577,22 @@ onActivated(() => {
   -webkit-box-orient: vertical;
   overflow: hidden;
   word-break: break-word;
+}
+
+.card-records {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.card-record {
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--app-primary-weak);
+  color: var(--app-primary);
+  font-size: 12px;
+  line-height: 18px;
 }
 
 .card-captions {

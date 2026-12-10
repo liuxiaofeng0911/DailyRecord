@@ -9,6 +9,10 @@ class CalendarRequest(CamelModel):
     end: date | None = None
 
 
+class CategoryStatsRequest(CalendarRequest):
+    category: str
+
+
 class ExportRequest(CamelModel):
     format: str = "json"
     start: date | None = None

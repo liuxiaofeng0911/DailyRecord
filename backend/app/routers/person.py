@@ -9,11 +9,11 @@ from fastapi import APIRouter, Depends, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
-from ..config import settings
 from ..common import codes
 from ..common.exceptions import ApiError
 from ..common.result import ok
 from ..common.xss import guard as xss_guard
+from ..config import settings
 from ..db import get_db
 from ..deps import UserContext, get_current_user
 from ..models import ComUser

@@ -42,6 +42,30 @@ class PhotoOut(CamelModel):
     duration_ms: int | None = None
 
 
+class RecordItemIn(CamelModel):
+    id: StrId | None = None
+    category: str
+    sub_type: str | None = None
+    title: str | None = None
+    amount: float | None = None
+    unit: str | None = None
+    note: str | None = None
+    extra: dict = Field(default_factory=dict)
+    sort_no: int = 0
+
+
+class RecordItemOut(CamelModel):
+    id: StrId
+    category: str
+    sub_type: str | None = None
+    title: str | None = None
+    amount: float | None = None
+    unit: str = "d"
+    note: str | None = None
+    extra: dict = Field(default_factory=dict)
+    sort_no: int = 0
+
+
 class EntryOut(CamelModel):
     id: StrId
     entry_date: DateStr
@@ -49,6 +73,7 @@ class EntryOut(CamelModel):
     mood: str | None = None
     tags: list[TagOut] = Field(default_factory=list)
     photos: list[PhotoOut] = Field(default_factory=list)
+    records: list[RecordItemOut] = Field(default_factory=list)
     version: int
     update_time: DateTimeStr
     changed_fields: list[str] = Field(default_factory=list)
@@ -67,6 +92,7 @@ class EntrySaveRequest(CamelModel):
     photo_ids: list[StrId] | None = None
     cover_photo_id: StrId | None = None
     version: int | None = None
+    records: list[RecordItemIn] | None = None
 
 
 class EntryDraftOut(CamelModel):

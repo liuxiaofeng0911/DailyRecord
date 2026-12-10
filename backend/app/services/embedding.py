@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from ..config import settings
 from ..db import SessionLocal, vector_supported
-from ..models import DailyEntry, EntryEmbedding, Photo
+from ..models import DailyEntry, DailyRecordItem, EntryEmbedding, Photo
 from . import site_config
 from .ollama import OllamaError
 
@@ -95,6 +95,22 @@ def entry_text(db: Session, entry: DailyEntry) -> str:
             parts.append("、".join(keywords))
         if photo.city:
             parts.append(str(photo.city))
+    records = db.scalars(
+        select(DailyRecordItem)
+        .where(DailyRecordItem.entry_id == entry.id)
+        .order_by(DailyRecordItem.sort_no, DailyRecordItem.id)
+    ).all()
+    for record in records:
+        if record.category == "OVERTIME":
+            parts.append(f"加班 {float(record.amount or 0):g} 天")
+        elif record.category == "COMP_LEAVE":
+            parts.append(f"调休 {float(record.amount or 0):g} 天")
+        else:
+            title = (record.title or "").strip()
+            if title:
+                parts.append(f"影视《{title}》")
+        if record.note:
+            parts.append(record.note.strip())
     if entry.mood:
         parts.append(f"心情：{entry.mood}")
     tags = [tag.name for tag in entry.tags]
